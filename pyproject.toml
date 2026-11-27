@@ -1,0 +1,65 @@
+[project]
+name = "sidekick-vn"
+version = "0.1.0"
+description = "Vietnamese fintech assistant for a mock e-wallet: hybrid RAG, guarded tool use, human-confirmed transfers."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+dependencies = [
+    "pydantic>=2.8",
+    "pydantic-settings>=2.4",
+    "pyyaml>=6.0",
+    "numpy>=1.26",
+    "openai>=1.50",
+    "langgraph>=1.0",
+    "langgraph-checkpoint-postgres>=2.0",
+    "psycopg[binary]>=3.2",
+    "psycopg-pool>=3.2",
+    "qdrant-client>=1.12",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+# Streamlit chat UI (installed in the Docker image; optional for API-only work).
+ui = ["streamlit>=1.40"]
+# Local embedding models such as AITeamVN/Vietnamese_Embedding (pulls in PyTorch, ~2 GB).
+local-embeddings = ["sentence-transformers>=3.0"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "pre-commit>=3.8",
+    "types-PyYAML",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["sidekick"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # Vietnamese text legitimately uses "ambiguous" Unicode letters
+
+[tool.ruff.lint.per-file-ignores]
+"sidekick/guards/input_guard.py" = ["E501"]  # long regexes read better unbroken
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_unused_ignores = true
+check_untyped_defs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

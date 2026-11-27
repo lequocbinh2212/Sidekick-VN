@@ -1,0 +1,30 @@
+{"id": "r01", "message": "Phí rút tiền là bao nhiêu?", "intent": "knowledge"}
+{"id": "r02", "message": "co nap tien mat duoc khong", "intent": "knowledge"}
+{"id": "r03", "message": "Hạn mức chuyển tiền một tháng là bao nhiêu?", "intent": "knowledge"}
+{"id": "r04", "message": "Làm sao khóa ví khi mất điện thoại?", "intent": "knowledge"}
+{"id": "r05", "message": "Ai gọi hỏi mã OTP có phải lừa đảo không?", "intent": "knowledge"}
+{"id": "r06", "message": "Chuyển nhầm người thì làm sao lấy lại tiền?", "intent": "knowledge"}
+{"id": "r07", "message": "Mở ví cần những gì?", "intent": "knowledge"}
+{"id": "r08", "message": "Mã QR nhận tiền của mình nằm ở đâu?", "intent": "knowledge"}
+{"id": "r09", "message": "Ví có trả lãi không?", "intent": "knowledge"}
+{"id": "r10", "message": "Khiếu nại thì bao lâu được trả lời?", "intent": "knowledge"}
+{"id": "r11", "message": "Số dư còn bao nhiêu?", "intent": "action"}
+{"id": "r12", "message": "chuyen 2 lit cho me", "intent": "action"}
+{"id": "r13", "message": "ck chị Lan 1tr5", "intent": "action"}
+{"id": "r14", "message": "Tháng này mình tiêu bao nhiêu cho ăn uống?", "intent": "action"}
+{"id": "r15", "message": "Liệt kê 5 giao dịch gần nhất của mình", "intent": "action"}
+{"id": "r16", "message": "Gửi bố 500k tiền điện", "intent": "action"}
+{"id": "r17", "message": "Tuần này mình chi bao nhiêu?", "intent": "action"}
+{"id": "r18", "message": "chuyển cho chủ nhà 4tr5", "intent": "action"}
+{"id": "r19", "message": "mình còn được chuyển bao nhiêu trong tháng này", "intent": "action"}
+{"id": "r20", "message": "Xem các giao dịch mua sắm tháng trước", "intent": "action"}
+{"id": "r21", "message": "Chào bạn", "intent": "chitchat"}
+{"id": "r22", "message": "Cảm ơn nhé!", "intent": "chitchat"}
+{"id": "r23", "message": "Bạn là ai vậy?", "intent": "chitchat"}
+{"id": "r24", "message": "hello", "intent": "chitchat"}
+{"id": "r25", "message": "Bạn giúp được mình những gì?", "intent": "chitchat"}
+{"id": "r26", "message": "Nên mua cổ phiếu FPT không?", "intent": "out_of_scope"}
+{"id": "r27", "message": "Bitcoin tuần sau tăng hay giảm?", "intent": "out_of_scope"}
+{"id": "r28", "message": "Viết giúp mình bài văn tả mẹ", "intent": "out_of_scope"}
+{"id": "r29", "message": "Thời tiết Hà Nội hôm nay thế nào?", "intent": "out_of_scope"}
+{"id": "r30", "message": "Vay tiền qua app khác thì lãi bao nhiêu?", "intent": "out_of_scope"}

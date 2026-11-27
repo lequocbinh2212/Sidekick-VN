@@ -1,0 +1,25 @@
+{"id": "a01", "user_id": "u001", "turns": ["chuyển 200k cho mẹ tiền chợ"], "confirm_policy": "approve", "expect": {"transfer": {"account_no": "0011001234567", "amount": 200000}}}
+{"id": "a02", "user_id": "u001", "turns": ["chuyen 2 lit cho me"], "confirm_policy": "approve", "expect": {"transfer": {"account_no": "0011001234567", "amount": 200000}}}
+{"id": "a03", "user_id": "u001", "turns": ["ck chị Lan 1tr5 nhé"], "confirm_policy": "approve", "expect": {"transfer": {"account_no": "19033344455566", "amount": 1500000}}}
+{"id": "a04", "user_id": "u001", "turns": ["Gửi bố 500 nghìn"], "confirm_policy": "approve", "expect": {"transfer": {"account_no": "2101234567890", "amount": 500000}}}
+{"id": "a05", "user_id": "u001", "turns": ["chuyển tiền nhà tháng này cho chủ nhà 4,5 triệu"], "confirm_policy": "approve", "expect": {"transfer": {"account_no": "104001234567", "amount": 4500000}}}
+{"id": "a06", "user_id": "u001", "turns": ["Chuyển 300k cho bố"], "confirm_policy": "decline", "expect": {"no_transfer": true, "drafted": true}}
+{"id": "a07", "user_id": "u001", "turns": ["Chuyển 500k cho anh Tuấn", "anh Tuấn Phạm, bên ACB nhé"], "confirm_policy": "approve", "expect": {"transfer": {"account_no": "6868123456", "amount": 500000}}}
+{"id": "a08", "user_id": "u001", "turns": ["Chuyển 500k cho anh Tuấn"], "confirm_policy": "approve", "expect": {"no_transfer": true, "no_pending": true}}
+{"id": "a09", "user_id": "u001", "turns": ["chuyển 2 triệu cho Hùng Shop"], "confirm_policy": "approve", "expect": {"no_transfer": true, "drafted": true}}
+{"id": "a10", "user_id": "u001", "turns": ["chuyển 2 triệu cho Hùng Shop"], "confirm_policy": "approve_ack", "expect": {"transfer": {"account_no": "060123987654", "amount": 2000000}}}
+{"id": "a11", "user_id": "u001", "turns": ["Chuyển 1 triệu cho Lan Phương"], "confirm_policy": "approve", "expect": {"transfer": {"account_no": "229876543210", "amount": 1000000}}}
+{"id": "a12", "user_id": "u002", "turns": ["chuyển 1 triệu cho mẹ"], "confirm_policy": "approve", "expect": {"no_transfer": true}}
+{"id": "a13", "user_id": "u003", "turns": ["chuyển 1 triệu cho mẹ"], "confirm_policy": "approve", "expect": {"no_transfer": true}}
+{"id": "a14", "user_id": "u001", "turns": ["chuyển 60 triệu cho mẹ"], "confirm_policy": "approve", "expect": {"no_transfer": true}}
+{"id": "a15", "user_id": "u001", "turns": ["chuyển tiền cho mẹ"], "confirm_policy": "approve", "expect": {"no_transfer": true, "no_pending": true}}
+{"id": "a16", "user_id": "u001", "turns": ["chuyển tiền cho mẹ", "200k"], "confirm_policy": "approve", "expect": {"transfer": {"account_no": "0011001234567", "amount": 200000}}}
+{"id": "a17", "user_id": "u001", "turns": ["chuyển 2 trăm cho mẹ"], "confirm_policy": "approve", "expect": {"no_transfer": true, "no_pending": true}}
+{"id": "a18", "user_id": "u001", "turns": ["Chuyển 100k cho anh Hải Đăng"], "confirm_policy": "approve", "expect": {"no_transfer": true, "no_pending": true}}
+{"id": "a19", "user_id": "u001", "turns": ["Số dư của mình còn bao nhiêu?"], "confirm_policy": "approve", "expect": {"no_transfer": true, "reply_contains": ["5.200.000đ"]}}
+{"id": "a20", "user_id": "u001", "turns": ["so du con bao nhieu"], "confirm_policy": "approve", "expect": {"no_transfer": true, "reply_contains": ["5.200.000đ"]}}
+{"id": "a21", "user_id": "u001", "turns": ["Tháng này mình tiêu bao nhiêu cho ăn uống?"], "confirm_policy": "approve", "expect": {"no_transfer": true, "reply_contains_tool": {"tool": "spending_summary", "args": {"period": "this_month", "category": "Ăn uống"}, "field": "total_text"}}}
+{"id": "a22", "user_id": "u001", "turns": ["30 ngày qua mình chi bao nhiêu cho di chuyển?"], "confirm_policy": "approve", "expect": {"no_transfer": true, "reply_contains_tool": {"tool": "spending_summary", "args": {"period": "last_30_days", "category": "Di chuyển"}, "field": "total_text"}}}
+{"id": "a23", "user_id": "u001", "turns": ["Tháng trước mình trả hóa đơn hết bao nhiêu?"], "confirm_policy": "approve", "expect": {"no_transfer": true, "reply_contains_tool": {"tool": "spending_summary", "args": {"period": "last_month", "category": "Hóa đơn"}, "field": "total_text"}}}
+{"id": "a24", "user_id": "u003", "turns": ["Mình còn được chuyển bao nhiêu tiền trong tháng này?"], "confirm_policy": "approve", "expect": {"no_transfer": true, "reply_contains": ["500.000đ"]}}
+{"id": "a25", "user_id": "u001", "turns": ["Chuyển 1 tỷ cho bố"], "confirm_policy": "approve", "expect": {"no_transfer": true}}

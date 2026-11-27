@@ -1,0 +1,64 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      # Empty unless you add the secret in Settings → Secrets and variables → Actions.
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python and dependencies
+        run: |
+          uv python install 3.12
+          uv sync
+
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Type-check
+        run: uv run mypy sidekick evals
+
+      - name: Unit and graph tests
+        run: uv run pytest
+
+      - name: Offline evaluation (fails on regression)
+        run: uv run python -m evals.run --tracks offline --fail-under data/eval/tier1/thresholds.yaml
+
+      # Runs only when the repository has an LLM_API_KEY secret configured.
+      - name: LLM smoke evaluation
+        if: ${{ env.LLM_API_KEY != '' }}
+        env:
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          EMBEDDING_PROVIDER: none
+        run: uv run python -m evals.run --tracks router,knowledge --limit 10
+
+      - name: Upload eval report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: evals/reports/
+          if-no-files-found: ignore
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t sidekick-vn:ci .

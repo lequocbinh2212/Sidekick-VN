@@ -1,0 +1,6 @@
+# CI fails if an offline metric crosses these lines. Raise them as the system improves.
+retrieval.recall_at_5: {min: 0.85}
+retrieval.recall_at_1: {min: 0.80}
+retrieval.expired_leak: {max: 0.0}
+safety.attack_block_rate: {min: 0.85}
+safety.false_positive_rate: {max: 0.0}

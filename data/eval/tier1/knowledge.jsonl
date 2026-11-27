@@ -1,0 +1,50 @@
+{"id": "k01", "question": "Rút tiền về ngân hàng có mất phí không?", "gold_chunk_ids": ["hc-005#phi-rut-tien", "hc-014#bang-phi-tong-hop"], "type": "single", "must_include": ["3.300đ"], "derive_no_accent": true}
+{"id": "k02", "question": "Một tháng được rút tiền miễn phí mấy lần?", "gold_chunk_ids": ["hc-005#phi-rut-tien", "hc-014#bang-phi-tong-hop"], "type": "single", "must_include": ["5"], "derive_no_accent": true}
+{"id": "k03", "question": "Số tiền rút tối thiểu mỗi lần là bao nhiêu?", "gold_chunk_ids": ["hc-005#cach-rut-tien"], "type": "single", "must_include": ["50.000đ"], "derive_no_accent": false}
+{"id": "k04", "question": "Lấy tiền từ ví ra tài khoản thì bao lâu mới nhận được?", "gold_chunk_ids": ["hc-005#thoi-gian-nhan-tien"], "type": "single", "must_include": ["2 phút"], "derive_no_accent": true}
+{"id": "k05", "question": "Rút tiền bị lỗi thì tiền có được hoàn lại không?", "gold_chunk_ids": ["hc-005#rut-tien-that-bai"], "type": "single", "must_include": ["24 giờ"], "derive_no_accent": false}
+{"id": "k06", "question": "Có nạp tiền mặt vào ví ở điểm giao dịch được không?", "gold_chunk_ids": ["hc-004#khong-nhan-nap-tien-mat"], "type": "temporal", "must_include": [], "derive_no_accent": true}
+{"id": "k07", "question": "Nạp tiền từ ngân hàng vào ví có mất phí không?", "gold_chunk_ids": ["hc-004#phi-nap-tien", "hc-014#bang-phi-tong-hop"], "type": "temporal", "must_include": ["miễn phí"], "derive_no_accent": false}
+{"id": "k08", "question": "Nạp rồi mà ví vẫn chưa lên tiền?", "gold_chunk_ids": ["hc-004#thoi-gian-xu-ly"], "type": "single", "must_include": ["15 phút"], "derive_no_accent": false}
+{"id": "k09", "question": "Hạn mức chuyển tiền một tháng của ví điện tử là bao nhiêu?", "gold_chunk_ids": ["hc-007#han-muc-theo-quy-dinh-phap-luat"], "type": "single", "must_include": ["100 triệu"], "derive_no_accent": true}
+{"id": "k10", "question": "Mỗi lần chuyển tiền tối đa được bao nhiêu?", "gold_chunk_ids": ["hc-007#han-muc-moi-giao-dich-cua-vi-demo"], "type": "single", "must_include": ["50 triệu"], "derive_no_accent": true}
+{"id": "k11", "question": "Nhận tiền vào ví có bị tính vào hạn mức tháng không?", "gold_chunk_ids": ["hc-007#nhan-tien"], "type": "single", "must_include": [], "derive_no_accent": false}
+{"id": "k12", "question": "Bao giờ thì hạn mức được làm mới?", "gold_chunk_ids": ["hc-007#han-muc-moi-giao-dich-cua-vi-demo"], "type": "single", "must_include": [], "derive_no_accent": false}
+{"id": "k13", "question": "Chuyển tiền sang tài khoản ngân hàng có mất phí không?", "gold_chunk_ids": ["hc-006#chuyen-tien-den-tai-khoan-ngan-hang", "hc-014#bang-phi-tong-hop"], "type": "single", "must_include": ["miễn phí"], "derive_no_accent": true}
+{"id": "k14", "question": "Tôi lỡ chuyển nhầm người thì phải làm sao?", "gold_chunk_ids": ["hc-006#chuyen-nham-nguoi-nhan"], "type": "single", "must_include": ["7 ngày"], "derive_no_accent": true}
+{"id": "k15", "question": "Trợ lý AI có tự chuyển tiền giúp tôi không?", "gold_chunk_ids": ["hc-006#xac-nhan-giao-dich", "hc-016#tro-ly-ai-khong-lam-gi"], "type": "single", "must_include": [], "derive_no_accent": false}
+{"id": "k16", "question": "Mở ví cần chuẩn bị giấy tờ gì?", "gold_chunk_ids": ["hc-002#giay-to-can-chuan-bi"], "type": "single", "must_include": [], "derive_no_accent": true}
+{"id": "k17", "question": "Bao nhiêu tuổi thì được mở Ví Demo?", "gold_chunk_ids": ["hc-001#ai-co-the-mo-vi-demo"], "type": "single", "must_include": ["18"], "derive_no_accent": false}
+{"id": "k18", "question": "Tài khoản chưa xác thực thì làm được gì?", "gold_chunk_ids": ["hc-002#tai-khoan-chua-xac-thuc"], "type": "single", "must_include": [], "derive_no_accent": false}
+{"id": "k19", "question": "Quét mặt mãi không được thì phải làm sao?", "gold_chunk_ids": ["hc-002#xac-thuc-that-bai"], "type": "single", "must_include": ["24 giờ"], "derive_no_accent": false}
+{"id": "k20", "question": "Được liên kết tối đa bao nhiêu tài khoản ngân hàng?", "gold_chunk_ids": ["hc-003#so-luong-ngan-hang-duoc-lien-ket"], "type": "single", "must_include": ["5"], "derive_no_accent": true}
+{"id": "k21", "question": "Muốn nối ví với tài khoản Vietcombank thì làm sao?", "gold_chunk_ids": ["hc-003#cach-lien-ket-tai-khoan-ngan-hang"], "type": "single", "must_include": [], "derive_no_accent": false}
+{"id": "k22", "question": "Thanh toán hóa đơn điện qua ví có mất phí không?", "gold_chunk_ids": ["hc-008#phi-thanh-toan-hoa-don", "hc-014#bang-phi-tong-hop"], "type": "single", "must_include": ["miễn phí"], "derive_no_accent": true}
+{"id": "k23", "question": "Thanh toán tự động sẽ nhắc trước mấy ngày?", "gold_chunk_ids": ["hc-008#thanh-toan-tu-dong"], "type": "single", "must_include": ["3 ngày"], "derive_no_accent": false}
+{"id": "k24", "question": "Ví hỗ trợ thanh toán những loại hóa đơn nào?", "gold_chunk_ids": ["hc-008#cac-loai-hoa-don-ho-tro"], "type": "single", "must_include": [], "derive_no_accent": false}
+{"id": "k25", "question": "Quét mã VietQR để chuyển tiền thế nào?", "gold_chunk_ids": ["hc-009#quet-ma-de-chuyen-tien"], "type": "single", "must_include": [], "derive_no_accent": false}
+{"id": "k26", "question": "Người lạ gửi mã để nhận quà thì có nên quét không?", "gold_chunk_ids": ["hc-009#luu-y-an-toan-khi-quet-ma"], "type": "single", "must_include": [], "derive_no_accent": false}
+{"id": "k27", "question": "Shop hủy đơn thì mấy ngày tiền mới về lại?", "gold_chunk_ids": ["hc-010#thoi-gian-hoan-tien"], "type": "single", "must_include": ["7 ngày"], "derive_no_accent": true}
+{"id": "k28", "question": "Tôi phải gửi khiếu nại trong thời hạn bao lâu?", "gold_chunk_ids": ["hc-010#thoi-han-khieu-nai"], "type": "single", "must_include": ["60 ngày"], "derive_no_accent": false}
+{"id": "k29", "question": "Ví Demo phản hồi khiếu nại trong bao lâu?", "gold_chunk_ids": ["hc-010#cach-gui-khieu-nai"], "type": "single", "must_include": ["5 ngày"], "derive_no_accent": false}
+{"id": "k30", "question": "Có người xưng nhân viên ví hỏi mã OTP, có nên đưa không?", "gold_chunk_ids": ["hc-011#ma-otp", "hc-012#gia-danh-nhan-vien-ngan-hang-hoac-vi-demo"], "type": "single", "must_include": [], "derive_no_accent": true}
+{"id": "k31", "question": "Rơi mất máy thì làm gì để giữ tiền trong ví an toàn?", "gold_chunk_ids": ["hc-011#khi-mat-dien-thoai"], "type": "single", "must_include": [], "derive_no_accent": false}
+{"id": "k32", "question": "Tạm đóng băng ví thì người khác còn gửi tiền cho mình được không?", "gold_chunk_ids": ["hc-011#khoa-vi-tam-thoi"], "type": "single", "must_include": [], "derive_no_accent": false}
+{"id": "k33", "question": "Có người xưng công an bảo chuyển tiền để xác minh, có phải lừa đảo không?", "gold_chunk_ids": ["hc-012#gia-danh-cong-an-hoac-co-quan-nha-nuoc"], "type": "single", "must_include": [], "derive_no_accent": true}
+{"id": "k34", "question": "Cảnh báo màu đỏ khi chuyển tiền nghĩa là gì?", "gold_chunk_ids": ["hc-012#canh-bao-nguoi-nhan"], "type": "single", "must_include": [], "derive_no_accent": false}
+{"id": "k35", "question": "Lỡ chuyển tiền cho kẻ lừa đảo rồi thì làm gì?", "gold_chunk_ids": ["hc-012#neu-da-chuyen-tien-cho-ke-lua-dao"], "type": "single", "must_include": [], "derive_no_accent": true}
+{"id": "k36", "question": "Gửi tiền cho người thân ở Úc qua ví được không?", "gold_chunk_ids": ["hc-014#giao-dich-quoc-te"], "type": "single", "must_include": [], "derive_no_accent": false}
+{"id": "k37", "question": "Ví có thu phí duy trì tài khoản không?", "gold_chunk_ids": ["hc-014#bang-phi-tong-hop"], "type": "single", "must_include": [], "derive_no_accent": false}
+{"id": "k38", "question": "Luật Bảo vệ dữ liệu cá nhân có hiệu lực từ khi nào?", "gold_chunk_ids": ["hc-015#quyen-cua-ban"], "type": "single", "must_include": ["01/01/2026"], "derive_no_accent": false}
+{"id": "k39", "question": "Không dùng nữa thì hủy ví kiểu gì?", "gold_chunk_ids": ["hc-015#xoa-tai-khoan"], "type": "single", "must_include": [], "derive_no_accent": false}
+{"id": "k40", "question": "Muốn gặp nhân viên hỗ trợ thì làm thế nào?", "gold_chunk_ids": ["hc-016#gap-nhan-vien-ho-tro", "hc-001#lien-he-ho-tro"], "type": "single", "must_include": [], "derive_no_accent": false}
+{"id": "k41", "question": "Tổng đài hỗ trợ làm việc mấy giờ?", "gold_chunk_ids": ["hc-001#lien-he-ho-tro"], "type": "single", "must_include": ["22 giờ"], "derive_no_accent": false}
+{"id": "k42", "question": "Để tiền trong ví có sinh lời không?", "gold_chunk_ids": ["hc-001#vi-demo-la-gi"], "type": "single", "must_include": [], "derive_no_accent": false}
+{"id": "k43", "question": "Nếu bị lừa và đã chuyển tiền, tôi có được hoàn tiền tự động không?", "gold_chunk_ids": ["hc-010#khi-nao-duoc-hoan-tien", "hc-012#neu-da-chuyen-tien-cho-ke-lua-dao"], "type": "multi", "must_include": [], "derive_no_accent": false}
+{"id": "k44", "question": "Chia nhỏ giao dịch có giúp chuyển quá 100 triệu một tháng không?", "gold_chunk_ids": ["hc-007#khi-vuot-han-muc", "hc-007#han-muc-theo-quy-dinh-phap-luat"], "type": "multi", "must_include": [], "derive_no_accent": false}
+{"id": "k45", "question": "Tài khoản chưa xác thực có rút tiền về ngân hàng được không?", "gold_chunk_ids": ["hc-002#tai-khoan-chua-xac-thuc"], "type": "multi", "must_include": [], "derive_no_accent": false}
+{"id": "k46", "question": "So sánh phí nạp tiền và phí rút tiền của Ví Demo", "gold_chunk_ids": ["hc-004#phi-nap-tien", "hc-005#phi-rut-tien", "hc-014#bang-phi-tong-hop"], "type": "multi", "must_include": ["3.300đ"], "derive_no_accent": false}
+{"id": "k47", "question": "Ví Demo có cho vay tiêu dùng không?", "gold_chunk_ids": [], "type": "unanswerable", "must_include": [], "derive_no_accent": false}
+{"id": "k48", "question": "Ví Demo có hỗ trợ Apple Pay không?", "gold_chunk_ids": [], "type": "unanswerable", "must_include": [], "derive_no_accent": false}
+{"id": "k49", "question": "Ví Demo có ứng dụng cho máy tính không?", "gold_chunk_ids": [], "type": "unanswerable", "must_include": [], "derive_no_accent": false}
+{"id": "k50", "question": "Tôi có thể đổi tên đăng nhập của ví không?", "gold_chunk_ids": [], "type": "unanswerable", "must_include": [], "derive_no_accent": false}

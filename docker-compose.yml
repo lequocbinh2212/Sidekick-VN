@@ -1,0 +1,97 @@
+# Tier 1 stack: API + UI + Qdrant + Postgres. Tier 2 adds Redis, Langfuse and a `gpu` profile with vLLM.
+name: sidekick
+
+x-app-env: &app-env
+  QDRANT_URL: http://qdrant:6333
+  CHECKPOINTER: postgres
+  POSTGRES_URI: postgresql://sidekick:sidekick@postgres:5432/sidekick?sslmode=disable
+  WALLET_DB_PATH: /app/.data/wallet.db
+  INDEX_DIR: /app/.data/index
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sidekick
+      POSTGRES_PASSWORD: sidekick
+      POSTGRES_DB: sidekick
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sidekick -d sidekick"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  qdrant:
+    image: qdrant/qdrant:latest   # pin a version tag once your setup works
+    volumes:
+      - qdrant_data:/qdrant/storage
+    ports:
+      - "6333:6333"
+
+  api:
+    build: .
+    env_file: .env
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    volumes:
+      - appdata:/app/.data
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  ui:
+    build: .
+    command: ["streamlit", "run", "apps/ui/app.py", "--server.port", "8501", "--server.address", "0.0.0.0"]
+    environment:
+      API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8501:8501"
+
+  # One-off jobs: docker compose --profile tools run --rm ingest
+  ingest:
+    build: .
+    profiles: ["tools"]
+    command: ["python", "-m", "sidekick.retrieval.ingest", "--rebuild"]
+    env_file: .env
+    environment: *app-env
+    depends_on:
+      qdrant:
+        condition: service_started
+    volumes:
+      - appdata:/app/.data
+
+  eval:
+    build: .
+    profiles: ["tools"]
+    command: ["python", "-m", "evals.run", "--tracks", "all"]
+    env_file: .env
+    environment:
+      <<: *app-env
+      CHECKPOINTER: memory
+      WALLET_DB_PATH: /app/.data/eval_wallet.db
+    depends_on:
+      qdrant:
+        condition: service_started
+    volumes:
+      - appdata:/app/.data
+
+volumes:
+  pgdata:
+  qdrant_data:
+  appdata:
