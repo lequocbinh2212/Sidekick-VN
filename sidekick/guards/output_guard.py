@@ -56,6 +56,17 @@ def check_numbers(reply: str, context: Iterable[str], today: dt.date | None = No
     return sorted(claimed - supported)
 
 
+_ID = r"[\w-]+#[\w-]+"
+_CITATION_RUN_RE = re.compile(
+    rf"\s*\[{_ID}(?:\s*[,;]\s*{_ID})*\](?:\s*[,;]?\s*\[{_ID}(?:\s*[,;]\s*{_ID})*\])*"
+)
+
+
+def strip_citation_marks(text: str) -> str:
+    """Remove inline ids like ' [hc-005#phi-rut-tien], [hc-006#...]': sources are shown apart."""
+    return _CITATION_RUN_RE.sub("", text)
+
+
 def check_citations(cited: Iterable[str], retrieved: Iterable[str]) -> list[str]:
     allowed = set(retrieved)
     return [c for c in cited if c not in allowed]

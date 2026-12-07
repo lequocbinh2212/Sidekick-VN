@@ -5,9 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-
-pytest.importorskip("langgraph")
-
 from langgraph.checkpoint.memory import InMemorySaver
 
 from sidekick.config import Settings
@@ -18,7 +15,7 @@ from sidekick.retrieval.chunking import Chunk
 from sidekick.retrieval.hybrid import HybridRetriever
 from sidekick.wallet.service import WalletService
 
-from .conftest import ROOT, SECRET, TODAY
+from .conftest import ROOT, TODAY, sign_on_device
 
 
 class FakeChat:
@@ -44,7 +41,7 @@ class FakeChat:
 
 
 def make_runtime(wallet: WalletService, chunks: list[Chunk], llm: FakeChat) -> AgentRuntime:
-    settings = Settings(prompts_dir=str(ROOT / "prompts"), approval_secret=SECRET)
+    settings = Settings(prompts_dir=str(ROOT / "prompts"))
     return build_runtime(
         settings,
         llm=llm,
@@ -88,10 +85,29 @@ def test_transfer_waits_for_confirmation_then_commits(
     assert card["risk"]["level"] == "green"
     assert wallet.get_balance("u001")["balance_vnd"] == before  # nothing moved yet
 
-    done = runtime.confirm("u001", "t1", card["draft"]["draft_id"], approve=True)
+    done = runtime.confirm(
+        "u001",
+        "t1",
+        card["draft"]["draft_id"],
+        approve=True,
+        **sign_on_device(wallet, "u001", card["draft"]),
+    )
     assert "200.000đ" in done.reply
     assert done.pending_confirmation is None
     assert wallet.get_balance("u001")["balance_vnd"] == before - 200_000
+
+
+def test_approval_without_a_device_signature_moves_no_money(
+    wallet: WalletService, chunks: list[Chunk]
+) -> None:
+    runtime = make_runtime(wallet, chunks, transfer_script())
+    before = wallet.get_balance("u001")["balance_vnd"]
+    card = runtime.chat("u001", "t1", "chuyển 200k cho mẹ").pending_confirmation
+    assert card is not None
+    done = runtime.confirm("u001", "t1", card["draft"]["draft_id"], approve=True)
+    assert done.reply.startswith("Chưa chuyển được tiền")
+    assert wallet.get_balance("u001")["balance_vnd"] == before
+    assert wallet.get_draft(card["draft"]["draft_id"], "u001")["status"] == "pending"
 
 
 def test_declining_moves_no_money(wallet: WalletService, chunks: list[Chunk]) -> None:
@@ -136,6 +152,7 @@ def test_knowledge_answer_keeps_valid_citations(wallet: WalletService, chunks: l
     assert [c["chunk_id"] for c in turn.citations] == ["hc-005#phi-rut-tien"]
     assert turn.guard["invalid_citations"] == ["hc-999#invented"]
     assert "3.300đ" in turn.reply
+    assert "hc-005" not in turn.reply  # sources go to the citations list, not the text
 
 
 def test_invented_number_is_replaced(wallet: WalletService, chunks: list[Chunk]) -> None:

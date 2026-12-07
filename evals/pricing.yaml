@@ -1,0 +1,29 @@
+# List prices in USD used to turn recorded usage into cost (sidekick/usage.py).
+# Paid tier, standard (non-batch) rates. The Gemini free tier costs nothing but is rate-limited, so
+# on a free key "billed" is really $0: read the numbers as "what this would cost on the paid tier".
+# Prices change. Check the sources before quoting a number; keys are the model ids in API calls.
+# Models not listed here (local:...) cost nothing.
+
+models:
+  gemini-3.1-flash-lite:                 # chat model: router, answer, act
+    input_per_1m: 0.25                   # text input, cache miss
+    cached_input_per_1m: 0.025           # cache hit (implicit caching)
+    cache_write_per_1m: 0.0              # Gemini implicit caching has no write charge
+    output_per_1m: 1.50                  # includes thinking tokens
+    # Explicit context caching also charges storage: $1.00 / 1M tokens / hour (not used here).
+    source: https://ai.google.dev/gemini-api/docs/pricing
+
+  gemini-embedding-001:
+    input_per_1m: 0.15                   # batch API: 0.075
+    source: https://ai.google.dev/gemini-api/docs/pricing
+
+  semantic-ranker-default@latest:        # Vertex AI Ranking API, one query = up to 100 records
+    per_1k_requests: 1.00
+    source: >-
+      UNVERIFIED. Third-party listing (developersdigest.tech); Google's pricing page
+      https://cloud.google.com/generative-ai-app-builder/pricing could not be read. Check Cloud
+      Billing for the real rate.
+
+  semantic-ranker-fast@latest:
+    per_1k_requests: 1.00
+    source: UNVERIFIED, assumed equal to the default ranker.

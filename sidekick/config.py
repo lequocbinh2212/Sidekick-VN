@@ -21,8 +21,9 @@ class Settings(BaseSettings):
     structured_output_mode: Literal["json_schema", "json_object", "prompt"] = "json_schema"
 
     # Embeddings
-    embedding_provider: Literal["none", "openai", "local", "hash"] = "none"
-    embedding_model: str = ""
+    embedding_provider: Literal["none", "gemini", "openai", "local", "hash"] = "none"
+    embedding_model: str = ""  # empty = the provider's default model
+    embedding_dim: int = 768  # gemini: 128-3072; Google recommends 768, 1536 or 3072
     embedding_base_url: str = ""
     embedding_api_key: str = ""
 
@@ -36,6 +37,13 @@ class Settings(BaseSettings):
     qdrant_path: str = ".qdrant"
     qdrant_collection: str = "help_center_v1"
 
+    # Reranking (optional): a cross-encoder reorders the top fused candidates
+    reranker: Literal["none", "local", "vertex"] = "none"
+    rerank_model: str = ""  # empty = the provider's default model
+    rerank_candidates: int = 20
+    vertex_credentials: str = "vertex-key.json"  # service-account key file, never committed
+    vertex_project: str = ""  # empty = the project in the key file
+
     # Agent state
     checkpointer: Literal["memory", "postgres"] = "memory"
     postgres_uri: str = "postgresql://sidekick:sidekick@localhost:5432/sidekick?sslmode=disable"
@@ -44,7 +52,6 @@ class Settings(BaseSettings):
 
     # Mock wallet
     wallet_db_path: str = ".data/wallet.db"
-    approval_secret: str = "dev-only-secret-change-me"
 
     # Paths
     corpus_dir: str = "data/corpus"
@@ -56,6 +63,15 @@ class Settings(BaseSettings):
     @property
     def chunks_path(self) -> Path:
         return Path(self.index_dir) / "chunks.jsonl"
+
+    @property
+    def embedding_cache_path(self) -> Path:
+        """Every vector ever computed, keyed by model and text, so nothing is embedded twice."""
+        return Path(self.index_dir) / "embeddings.sqlite"
+
+    @property
+    def rerank_cache_path(self) -> Path:
+        return Path(self.index_dir) / "rerank.sqlite"
 
     @property
     def llm_configured(self) -> bool:

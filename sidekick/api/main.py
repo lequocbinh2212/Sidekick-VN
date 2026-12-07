@@ -1,7 +1,9 @@
 """HTTP API.
 
     POST /chat     {thread_id, message}                       -> TurnResult
-    POST /confirm  {thread_id, draft_id, approve, acknowledge_risk} -> TurnResult
+    POST /devices  {public_key}                               -> {device_id}
+    POST /confirm  {thread_id, draft_id, approve, acknowledge_risk, device_id, signature}
+                                                              -> TurnResult
     GET  /health   readiness and configuration summary
     GET  /users    demo users (for the UI's user switcher)
 
@@ -16,6 +18,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Request, Response
@@ -27,9 +30,11 @@ from sidekick.llm.prompts import PromptRegistry
 from sidekick.obs import log_event, setup_logging, trace_id_var
 from sidekick.retrieval.ingest import ingest
 from sidekick.wallet.seed import USERS
+from sidekick.wallet.service import WalletError
 
 log = logging.getLogger(__name__)
 DEMO_USERS = {user_id for user_id, _, _ in USERS}
+GRAPH_PNG = Path(__file__).resolve().parents[1] / "graph" / "graph.png"
 
 
 class ChatRequest(BaseModel):
@@ -42,6 +47,12 @@ class ConfirmRequest(BaseModel):
     draft_id: str
     approve: bool
     acknowledge_risk: bool = False
+    device_id: str = Field(default="", max_length=64)
+    signature: str = Field(default="", max_length=256)  # hex Ed25519 signature from the device
+
+
+class DeviceRequest(BaseModel):
+    public_key: str = Field(min_length=64, max_length=64)  # hex Ed25519 public key
 
 
 @asynccontextmanager
@@ -55,6 +66,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.runtime = build_runtime(settings) if settings.llm_configured else None
     if app.state.runtime is None:
         log.warning("LLM not configured: /chat will return 503 until LLM_API_KEY/LLM_MODEL are set")
+    elif not GRAPH_PNG.exists():
+        try:  # renders via mermaid.ink, so a network failure must not stop startup
+            app.state.runtime.graph.get_graph().draw_mermaid_png(output_file_path=str(GRAPH_PNG))
+        except Exception as exc:
+            log.warning("could not render %s: %s", GRAPH_PNG, exc)
     yield
     if app.state.runtime is not None:
         app.state.runtime.close()
@@ -113,11 +129,27 @@ def confirm(
 ) -> dict[str, Any]:
     try:
         result = _runtime(request).confirm(
-            _user(x_user_id), body.thread_id, body.draft_id, body.approve, body.acknowledge_risk
+            _user(x_user_id),
+            body.thread_id,
+            body.draft_id,
+            body.approve,
+            body.acknowledge_risk,
+            device_id=body.device_id,
+            signature=body.signature,
         )
     except ConfirmationError as exc:
         raise HTTPException(409, str(exc)) from exc
     return result.to_dict()
+
+
+@app.post("/devices")
+def register_device(
+    body: DeviceRequest, request: Request, x_user_id: str | None = Header(default=None)
+) -> dict[str, Any]:
+    try:
+        return _runtime(request).wallet.register_device(_user(x_user_id), body.public_key)
+    except WalletError as exc:
+        raise HTTPException(422, exc.message) from exc
 
 
 @app.get("/users")

@@ -5,7 +5,7 @@ from sidekick.retrieval.chunking import Chunk
 from .conftest import ROOT
 
 
-def test_tier1_has_150_items() -> None:
+def test_eval_set_has_150_items() -> None:
     assert sum(counts(ROOT / EVAL_DIR).values()) == 150
 
 

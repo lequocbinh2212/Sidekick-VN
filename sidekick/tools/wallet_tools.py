@@ -3,7 +3,7 @@
 Design rules
 - The user's identity is bound when the toolbox is created (from the session), never an argument.
 - Amounts are passed as the user's own words (`amount_text`) and parsed deterministically.
-- There is no "commit" tool: moving money needs an approval token the model cannot produce.
+- There is no "commit" tool: moving money needs a signature from the user's device.
 - Every tool returns compact JSON with pre-formatted money strings, so the model copies numbers
   instead of computing or re-formatting them (which the output guard then verifies).
 """
@@ -14,6 +14,7 @@ import json
 from collections.abc import Callable
 from typing import Any, Literal
 
+from langchain_core.utils.function_calling import convert_to_openai_function
 from pydantic import BaseModel, Field, ValidationError
 
 from sidekick.vi.money import parse_amount
@@ -71,23 +72,11 @@ TOOL_ARGS: dict[str, type[BaseModel]] = {
 
 
 def tool_specs() -> list[dict[str, Any]]:
-    """OpenAI-style function specs generated from the Pydantic models."""
-    specs = []
-    for name, model in TOOL_ARGS.items():
-        schema = model.model_json_schema()
-        schema.pop("title", None)
-        schema.pop("description", None)
-        specs.append(
-            {
-                "type": "function",
-                "function": {
-                    "name": name,
-                    "description": (model.__doc__ or "").strip(),
-                    "parameters": schema,
-                },
-            }
-        )
-    return specs
+    """OpenAI-style function specs generated from the Pydantic models (docstring = description)."""
+    return [
+        {"type": "function", "function": {**convert_to_openai_function(model), "name": name}}
+        for name, model in TOOL_ARGS.items()
+    ]
 
 
 class WalletToolbox:

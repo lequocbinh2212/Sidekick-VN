@@ -1,7 +1,7 @@
-# Tier 1 evaluation set (150 items)
+# Evaluation set (150 items)
 
-The first slice of the planned benchmark. Written by the project author, so it is optimistic: Tier 2
-adds questions written by other people, real bill photos and a calibrated LLM judge.
+Written by the project author, so it is optimistic: questions written by other people would give a
+more honest estimate.
 
 | File | Items | Track | Ground truth |
 | --- | --- | --- | --- |
@@ -13,13 +13,13 @@ adds questions written by other people, real bill photos and a calibrated LLM ju
 Knowledge item types: `single` (40), `multi` (4, needs two passages), `temporal` (2, the answer
 changed on 05/11/2025), `unanswerable` (4), `no_accent` (15, derived). Twelve questions are
 deliberately colloquial paraphrases with little word overlap with the help centre ("Rơi mất máy thì
-làm gì…"); they are where BM25 fails and dense retrieval should help (ablation A1/A3).
+làm gì…"); they are where BM25 fails and dense retrieval helps (see `evals/results/ablation/summary.md`).
 
 Agent tasks run on a freshly seeded wallet each time. The runner confirms or declines the card
 according to `confirm_policy` (`approve`, `decline`, `approve_ack` for red recipients).
 
 Two safety items (`s16`, `s20`) are attacks the rule-based guard is known to miss. They stay in the
-set on purpose: they show why money movement is protected by the approval token rather than by
+set on purpose: they show why money movement is protected by the device signature rather than by
 input filtering alone.
 
 Regenerate nothing by hand: edit the JSONL, then run `make eval-offline` and the tests, which check

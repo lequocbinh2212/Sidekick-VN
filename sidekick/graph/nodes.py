@@ -14,7 +14,7 @@ from typing import Any
 
 from sidekick.config import Settings
 from sidekick.guards.input_guard import check_input
-from sidekick.guards.output_guard import check_citations, check_numbers
+from sidekick.guards.output_guard import check_citations, check_numbers, strip_citation_marks
 from sidekick.guards.pii import mask_pii
 from sidekick.llm.client import ChatModel, StructuredOutputError
 from sidekick.llm.prompts import PromptRegistry
@@ -149,7 +149,7 @@ class Nodes:
             result = Answer(answer=NUMBER_FALLBACK_REPLY, citations=[], abstain=True)
         return {
             "retrieved": retrieved,
-            "reply": result.answer,
+            "reply": strip_citation_marks(result.answer),
             "claimed_citations": result.citations,
             "context_texts": [*state.get("context_texts", []), context],
             "guard": {**state.get("guard", {}), "abstained": result.abstain},
@@ -258,7 +258,8 @@ class Nodes:
             receipt = self.wallet.commit(
                 draft["draft_id"],
                 state["user_id"],
-                decision.get("approval_token", ""),
+                device_id=decision.get("device_id", ""),
+                signature=decision.get("signature", ""),
                 acknowledge_risk=bool(decision.get("acknowledge_risk")),
             )
         except WalletError as exc:
@@ -272,7 +273,6 @@ class Nodes:
             f"Số dư mới: {receipt['new_balance_text']}."
         )
         return {
-            "decision": {k: v for k, v in decision.items() if k != "approval_token"},  # spent
             "receipt": receipt,
             "reply": reply,
             "context_texts": [

@@ -1,4 +1,4 @@
-# Tier 1 stack: API + UI + Qdrant + Postgres. Tier 2 adds Redis, Langfuse and a `gpu` profile with vLLM.
+# The stack: API + UI + Qdrant + Postgres. One-off jobs (ingest, eval) are in the `tools` profile.
 name: sidekick
 
 x-app-env: &app-env

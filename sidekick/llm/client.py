@@ -1,7 +1,11 @@
 """Thin client over any OpenAI-compatible chat endpoint.
 
-One interface for OpenAI, Gemini's OpenAI layer, OpenRouter and - in Tier 2 - our own vLLM server.
+One interface for OpenAI, Gemini's OpenAI layer, OpenRouter or a self-hosted vLLM server.
 Switching providers is a change to LLM_BASE_URL and LLM_MODEL, not to code.
+
+Gemini 3 note: each tool call it returns carries a non-standard `extra_content` field (its
+"thought signature"). Gemini rejects a replayed tool call without it, so `chat()` keeps it on
+`ToolCall.extra` and `ChatResult.as_message()` sends it back. Other providers never set it.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ from typing import Any, Literal, Protocol, TypeVar
 from pydantic import BaseModel, ValidationError
 
 from sidekick.obs import log_event
+from sidekick.usage import record, usage_from_openai
 
 log = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
@@ -27,6 +32,7 @@ class ToolCall:
     id: str
     name: str
     arguments: str
+    extra: dict[str, Any] | None = None  # provider data to echo back, e.g. Gemini thought signature
 
 
 @dataclass
@@ -44,6 +50,7 @@ class ChatResult:
                     "id": c.id,
                     "type": "function",
                     "function": {"name": c.name, "arguments": c.arguments},
+                    **({"extra_content": c.extra} if c.extra else {}),
                 }
                 for c in self.tool_calls
             ]
@@ -98,6 +105,7 @@ class OpenAICompatibleChat:
             kwargs["temperature"] = self.temperature
         response = self.client.chat.completions.create(model=self.model, **kwargs)
         usage = getattr(response, "usage", None)
+        record(usage_from_openai(self.model, usage.model_dump() if usage else None))
         log_event(
             log,
             "llm_call",
@@ -118,7 +126,13 @@ class OpenAICompatibleChat:
         response = self._create(**kwargs)
         message = response.choices[0].message
         calls = [
-            ToolCall(c.id, c.function.name, c.function.arguments or "{}")
+            ToolCall(
+                c.id,
+                c.function.name,
+                c.function.arguments or "{}",
+                # the SDK keeps unknown response fields in model_extra (Gemini's thought signature)
+                (getattr(c, "model_extra", None) or {}).get("extra_content"),
+            )
             for c in (message.tool_calls or [])
         ]
         usage = response.usage.model_dump() if getattr(response, "usage", None) else {}

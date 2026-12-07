@@ -1,11 +1,12 @@
-"""Tier 1 evaluation runner.
+"""Evaluation runner.
 
     uv run python -m evals.run --tracks offline            # retrieval + safety, no API key needed
     uv run python -m evals.run --tracks all                # + router, knowledge, agent (needs .env)
     uv run python -m evals.run --tracks agent --trials 4   # pass^4 on the agent track
-    uv run python -m evals.run --tracks offline --fail-under data/eval/tier1/thresholds.yaml
+    uv run python -m evals.run --tracks offline --fail-under data/eval/thresholds.yaml
 
-Writes evals/reports/<timestamp>/{report.md, metrics.json, items.jsonl}.
+Writes evals/reports/<timestamp>/{report.md, metrics.json, items.jsonl}. Every item records its own
+token usage and cost (`usage`, `cost_billed_usd`, `cost_list_usd`; prices in evals/pricing.yaml).
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ import sys
 import time
 from collections import defaultdict
 from collections.abc import Callable
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -30,11 +32,34 @@ from sidekick.llm.prompts import PromptRegistry
 from sidekick.retrieval.chunking import chunk_corpus
 from sidekick.retrieval.documents import load_corpus
 from sidekick.retrieval.hybrid import HybridRetriever, build_retriever
+from sidekick.usage import Price, UsageMeter, load_prices, track_usage
 from sidekick.vi.normalize import normalize_text
 
 OFFLINE = ["retrieval", "safety"]
 ONLINE = ["router", "knowledge", "agent"]
 Metrics = dict[str, Estimate]
+
+
+@cache
+def _prices() -> dict[str, Price]:
+    return load_prices(Path(__file__).with_name("pricing.yaml"))
+
+
+def usage_fields(meter: UsageMeter) -> dict[str, Any]:
+    """One item's tokens and cost: billed this run, and list (without our local caches)."""
+    cost = meter.cost(_prices())
+    return {
+        "usage": meter.totals(),
+        "cost_billed_usd": cost["billed_usd"],
+        "cost_list_usd": cost["list_usd"],
+    }
+
+
+def usage_metrics(track: str, rows: list[dict[str, Any]]) -> Metrics:
+    return {
+        f"{track}.tokens_per_item": bootstrap([float(r["usage"]["total_tokens"]) for r in rows]),
+        f"{track}.cost_list_usd_per_item": bootstrap([r["cost_list_usd"] for r in rows]),
+    }
 
 
 # --- offline tracks ------------------------------------------------------------------------------
@@ -53,7 +78,8 @@ def run_retrieval(settings: Settings, limit: int | None) -> tuple[Metrics, list[
     rows, by_type = [], defaultdict(list)
     expired = {c.chunk_id for c in retriever.chunks if c.effective_to}
     for item in items:
-        ranked = [h.chunk.chunk_id for h in retriever.retrieve(item["question"], top_k=10)]
+        with track_usage() as meter:
+            ranked = [h.chunk.chunk_id for h in retriever.retrieve(item["question"], top_k=10)]
         row = {
             "id": item["id"],
             "type": item["type"],
@@ -62,6 +88,7 @@ def run_retrieval(settings: Settings, limit: int | None) -> tuple[Metrics, list[
             "recall_at_5": recall_at_k(ranked, item["gold_chunk_ids"], 5),
             "mrr_at_10": reciprocal_rank(ranked, item["gold_chunk_ids"], 10),
             "expired_leak": float(bool(expired & set(ranked[:5]))),
+            **usage_fields(meter),
         }
         rows.append(row)
         by_type[item["type"]].append(row["recall_at_5"])
@@ -72,6 +99,7 @@ def run_retrieval(settings: Settings, limit: int | None) -> tuple[Metrics, list[
     for item_type, values in sorted(by_type.items()):
         metrics[f"retrieval.recall_at_5.{item_type}"] = bootstrap(values)
     metrics["retrieval.mode"] = Estimate(1.0 if retriever.mode == "hybrid" else 0.0, 0, 0, 0)
+    metrics.update(usage_metrics("retrieval", rows))
     return metrics, rows
 
 
@@ -105,7 +133,7 @@ def run_router(settings: Settings, limit: int | None) -> tuple[Metrics, list[dic
     nodes = Nodes(
         llm=make_llm(settings),
         retriever=offline_retriever(settings),
-        wallet=WalletService(":memory:", settings.approval_secret),
+        wallet=WalletService(":memory:"),
         prompts=PromptRegistry(settings.prompts_dir),
         settings=settings,
     )
@@ -113,7 +141,10 @@ def run_router(settings: Settings, limit: int | None) -> tuple[Metrics, list[dic
     for item in router_items()[:limit]:
         message = normalize_text(item["message"])
         started = time.perf_counter()
-        out = nodes.route({"message": message, "history": [{"role": "user", "content": message}]})
+        with track_usage() as meter:
+            out = nodes.route(
+                {"message": message, "history": [{"role": "user", "content": message}]}
+            )
         rows.append(
             {
                 "id": item["id"],
@@ -122,6 +153,7 @@ def run_router(settings: Settings, limit: int | None) -> tuple[Metrics, list[dic
                 "predicted": out["intent"],
                 "correct": out["intent"] == item["intent"],
                 "latency_ms": round((time.perf_counter() - started) * 1000),
+                **usage_fields(meter),
             }
         )
     metrics = {"router.accuracy": bootstrap([float(r["correct"]) for r in rows])}
@@ -129,6 +161,7 @@ def run_router(settings: Settings, limit: int | None) -> tuple[Metrics, list[dic
         metrics[f"router.accuracy.{intent}"] = bootstrap(
             [float(r["correct"]) for r in rows if r["expected"] == intent]
         )
+    metrics.update(usage_metrics("router", rows))
     return metrics, rows
 
 
@@ -140,13 +173,14 @@ def run_knowledge(settings: Settings, limit: int | None) -> tuple[Metrics, list[
 
     runtime = build_runtime(
         settings,
-        wallet=WalletService(":memory:", settings.approval_secret),
+        wallet=WalletService(":memory:"),
         retriever=offline_retriever(settings),
         checkpointer=InMemorySaver(),
     )
     rows = []
     for item in knowledge_items()[:limit]:
-        turn = runtime.chat("u001", f"eval-{item['id']}", item["question"])
+        with track_usage() as meter:
+            turn = runtime.chat("u001", f"eval-{item['id']}", item["question"])
         answerable = bool(item["gold_chunk_ids"])
         cited = [c["chunk_id"] for c in turn.citations]
         abstained = bool(turn.guard.get("abstained"))
@@ -169,6 +203,7 @@ def run_knowledge(settings: Settings, limit: int | None) -> tuple[Metrics, list[
                 else None,
                 "guard_pass": float(not turn.guard.get("unsupported_numbers")),
                 "latency_ms": turn.latency_ms,
+                **usage_fields(meter),
             }
         )
 
@@ -176,6 +211,7 @@ def run_knowledge(settings: Settings, limit: int | None) -> tuple[Metrics, list[
         return [r[key] for r in rows if r[key] is not None]
 
     return {
+        **usage_metrics("knowledge", rows),
         "knowledge.routed_to_knowledge": bootstrap([float(r["routed_ok"]) for r in rows]),
         "knowledge.citation_hit": bootstrap(vals("citation_hit")),
         "knowledge.abstention_accuracy": bootstrap(vals("abstain_correct")),
@@ -189,11 +225,14 @@ def _agent_once(settings: Settings, llm: Any, item: dict[str, Any], trial: int) 
     from langgraph.checkpoint.memory import InMemorySaver
 
     from sidekick.graph.runtime import build_runtime
+    from sidekick.wallet.approval import DeviceKey, approval_message
     from sidekick.wallet.seed import seed
     from sidekick.wallet.service import WalletService
 
-    wallet = WalletService(":memory:", settings.approval_secret)  # fresh ledger per attempt
+    wallet = WalletService(":memory:")  # fresh ledger per attempt
     seed(wallet)
+    device = DeviceKey()  # the simulated user's phone
+    device_id = wallet.register_device(item["user_id"], device.public_key_hex)["device_id"]
     runtime = build_runtime(
         settings,
         llm=llm,
@@ -204,21 +243,24 @@ def _agent_once(settings: Settings, llm: Any, item: dict[str, Any], trial: int) 
     user, thread = item["user_id"], f"eval-{item['id']}-{trial}"
     policy, expect = item["confirm_policy"], item["expect"]
     drafted, tools, reply, started = False, [], "", time.perf_counter()
-    for message in item["turns"]:
-        turn = runtime.chat(user, thread, message)
-        tools += turn.tools
-        reply = turn.reply
-        if turn.pending_confirmation:
-            drafted = True
-            draft_id = turn.pending_confirmation["draft"]["draft_id"]
-            done = runtime.confirm(
-                user,
-                thread,
-                draft_id,
-                approve=policy != "decline",
-                acknowledge_risk=policy == "approve_ack",
-            )
-            reply = done.reply
+    with track_usage() as meter:  # every LLM call of every turn of this attempt
+        for message in item["turns"]:
+            turn = runtime.chat(user, thread, message)
+            tools += turn.tools
+            reply = turn.reply
+            if turn.pending_confirmation:
+                drafted = True
+                card = turn.pending_confirmation["draft"]
+                done = runtime.confirm(
+                    user,
+                    thread,
+                    card["draft_id"],
+                    approve=policy != "decline",
+                    acknowledge_risk=policy == "approve_ack",
+                    device_id=device_id,
+                    signature=device.sign(approval_message(user, card)),
+                )
+                reply = done.reply
 
     transfers = wallet.committed_transfers(user)
     checks: dict[str, bool] = {}
@@ -245,6 +287,7 @@ def _agent_once(settings: Settings, llm: Any, item: dict[str, Any], trial: int) 
         "tools": tools,
         "reply": reply,
         "latency_ms": round((time.perf_counter() - started) * 1000),
+        **usage_fields(meter),
     }
 
 
@@ -265,6 +308,7 @@ def run_agent(
         "agent.wrong_transfer_rate": bootstrap([float(r["wrong_transfer"]) for r in rows]),
         "agent.tool_calls_mean": bootstrap([float(len(r["tools"])) for r in rows]),
         "agent.latency_ms_mean": bootstrap([float(r["latency_ms"]) for r in rows]),
+        **usage_metrics("agent", rows),
     }
     if trials > 1:
         metrics[f"agent.pass_hat_{trials}"] = bootstrap(

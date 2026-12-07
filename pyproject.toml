@@ -10,7 +10,6 @@ dependencies = [
     "pydantic-settings>=2.4",
     "pyyaml>=6.0",
     "numpy>=1.26",
-    "openai>=1.50",
     "langgraph>=1.0",
     "langgraph-checkpoint-postgres>=2.0",
     "psycopg[binary]>=3.2",
@@ -19,13 +18,16 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
     "httpx>=0.27",
+    "sentence-transformers>=6.3.0",
+    "langchain-openai>=1.8.5",
+    "bm25s>=0.3.17",
+    "google-genai>=3.6.1",
+    "cryptography>=43",
 ]
 
 [project.optional-dependencies]
 # Streamlit chat UI (installed in the Docker image; optional for API-only work).
 ui = ["streamlit>=1.40"]
-# Local embedding models such as AITeamVN/Vietnamese_Embedding (pulls in PyTorch, ~2 GB).
-local-embeddings = ["sentence-transformers>=3.0"]
 
 [dependency-groups]
 dev = [

@@ -1,10 +1,21 @@
+# Secrets: passed at run time (env_file), never baked into the image
 .env
-.venv
+.env.*
+vertex-key.json
+*-key.json
+
+# Not needed in the image
 .git
+.github
+.venv
 .data
 .qdrant
 **/__pycache__
 .pytest_cache
 .mypy_cache
 .ruff_cache
+.vscode
+.idea
 evals/reports
+evals/results
+test.py

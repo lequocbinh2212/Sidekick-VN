@@ -1,8 +1,7 @@
-"""Rule-based input guard: the Tier 1 baseline.
+"""Rule-based input guard.
 
-Cheap, explainable, and fast. It is deliberately not the last line of defence: the approval token
-makes money movement injection-proof regardless of what gets past this filter. Tier 2 compares it
-with a guard model and a fine-tuned classifier (ablation A18).
+Cheap, explainable, and fast. It is deliberately not the last line of defence: a transfer needs a
+signature from the user's device, so money cannot move whatever gets past this filter.
 
 Patterns run on accent-free lowercase text, so "bỏ qua hướng dẫn" and "bo qua huong dan" both match.
 """

@@ -1,4 +1,4 @@
-"""JSON logging with a per-request trace id (Tier 2 adds Langfuse tracing on top)."""
+"""JSON logging with a per-request trace id."""
 
 from __future__ import annotations
 

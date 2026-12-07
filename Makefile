@@ -41,13 +41,13 @@ down:
 logs:
 	docker compose logs -f api
 
-eval-offline:     ## Deterministic tracks, no API key needed (BM25 retrieval, safety rules, money parser)
-	uv run python -m evals.run --tracks offline
+eval-offline:     ## Deterministic tracks, no API key needed: BM25 only whatever .env says, gated like CI
+	EMBEDDING_PROVIDER=none RERANKER=none uv run python -m evals.run --tracks offline --fail-under data/eval/thresholds.yaml
 
 eval-smoke:       ## Small LLM-backed run for quick checks (needs .env)
 	uv run python -m evals.run --tracks all --limit 10
 
-eval:             ## Full Tier 1 evaluation (needs .env)
+eval:             ## Full evaluation, all tracks (needs .env)
 	uv run python -m evals.run --tracks all
 
 clean:

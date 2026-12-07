@@ -3,7 +3,7 @@ import datetime as dt
 import pytest
 
 from sidekick.guards.input_guard import check_input
-from sidekick.guards.output_guard import check_citations, check_numbers
+from sidekick.guards.output_guard import check_citations, check_numbers, strip_citation_marks
 from sidekick.guards.pii import mask_pii
 
 
@@ -51,6 +51,23 @@ def test_numeric_consistency() -> None:
 
 def test_citation_check() -> None:
     assert check_citations(["a#1", "b#2"], ["a#1"]) == ["b#2"]
+
+
+def test_inline_citation_ids_are_removed_from_the_reply() -> None:
+    reply = (
+        "Việc chuyển tiền hiện được miễn phí hoàn toàn [hc-014#bang-phi-tong-hop], "
+        "[hc-006#chuyen-tien-den-tai-khoan-ngan-hang]. Lưu ý rằng chỉ có dịch vụ rút tiền về "
+        "ngân hàng mới giới hạn 5 lần miễn phí mỗi tháng [hc-005#phi-rut-tien]."
+    )
+    assert strip_citation_marks(reply) == (
+        "Việc chuyển tiền hiện được miễn phí hoàn toàn. Lưu ý rằng chỉ có dịch vụ rút tiền về "
+        "ngân hàng mới giới hạn 5 lần miễn phí mỗi tháng."
+    )
+    assert strip_citation_marks("Phí 3.300đ [hc-005#phi-rut-tien, hc-014#bang-phi-tong-hop].") == (
+        "Phí 3.300đ."
+    )
+    plain = "Bước 1: mở ứng dụng [Cài đặt] > Bảo mật."  # brackets that are not ids stay
+    assert strip_citation_marks(plain) == plain
 
 
 def test_pii_masking_keeps_amounts() -> None:

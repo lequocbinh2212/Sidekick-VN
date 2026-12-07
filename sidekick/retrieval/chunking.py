@@ -3,8 +3,7 @@
 Help articles are short and already organised by question, so a section is the natural unit of
 retrieval and citation. Each chunk carries a contextual header ("Article title > Section") that is
 prepended before embedding and BM25 indexing; a section such as "Phí rút tiền" alone loses which
-product it belongs to. (Tier 2 compares this against fixed-size, recursive, semantic and
-LLM-written contextual chunking.)
+product it belongs to.
 """
 
 from __future__ import annotations

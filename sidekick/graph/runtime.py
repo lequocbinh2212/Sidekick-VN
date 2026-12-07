@@ -13,7 +13,6 @@ from sidekick.llm.client import ChatModel, OpenAICompatibleChat
 from sidekick.llm.prompts import PromptRegistry
 from sidekick.obs import log_event
 from sidekick.retrieval.hybrid import HybridRetriever, build_retriever
-from sidekick.wallet.approval import sign_approval
 from sidekick.wallet.seed import ensure_seeded
 from sidekick.wallet.service import WalletService
 
@@ -110,24 +109,26 @@ class AgentRuntime:
         draft_id: str,
         approve: bool,
         acknowledge_risk: bool = False,
+        device_id: str = "",
+        signature: str = "",
     ) -> TurnResult:
-        """Called when the user taps Confirm or Cancel. Only here is an approval token minted."""
+        """Called when the user taps Confirm or Cancel.
+
+        The approval is the device's signature, passed through untouched: this class holds no key
+        that could produce one, and the wallet verifies it before any money moves.
+        """
         from langgraph.types import Command
 
         started = time.perf_counter()
         pending = self.pending(user_id, thread_id)
         if not pending or pending["draft"]["draft_id"] != draft_id:
             raise ConfirmationError("No pending confirmation for this draft in this conversation.")
-        decision: dict[str, Any] = {"approved": approve, "acknowledge_risk": acknowledge_risk}
-        if approve:
-            draft = self.wallet.get_draft(draft_id, user_id)
-            decision["approval_token"] = sign_approval(
-                self.settings.approval_secret,
-                draft_id=draft_id,
-                user_id=user_id,
-                account_no=draft["account_no"],
-                amount=draft["amount"],
-            )
+        decision = {
+            "approved": approve,
+            "acknowledge_risk": acknowledge_risk,
+            "device_id": device_id,
+            "signature": signature,
+        }
         state = self.graph.invoke(Command(resume=decision), self._config(user_id, thread_id))
         return self._result(state, user_id, thread_id, started)
 
@@ -160,7 +161,7 @@ def build_runtime(
 ) -> AgentRuntime:
     llm = llm or make_llm(settings)
     if wallet is None:
-        wallet = WalletService(settings.wallet_db_path, settings.approval_secret, today=today)
+        wallet = WalletService(settings.wallet_db_path, today=today)
         ensure_seeded(wallet)
     closeables: list[Any] = []
     if checkpointer is None:

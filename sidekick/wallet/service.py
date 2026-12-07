@@ -1,13 +1,14 @@
-"""Mock wallet ledger (SQLite). In Tier 2 this moves behind the `wallet-mcp` MCP server.
+"""Mock wallet ledger (SQLite).
 
 Money moves in two phases:
     prepare_transfer -> a pending draft, nothing moves (the LLM may call this)
-    commit           -> needs an approval token minted by the UI (the LLM cannot call this)
+    commit           -> needs the user's device to sign the draft (the LLM cannot call this)
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import sqlite3
 import threading
 import uuid
@@ -17,7 +18,7 @@ from typing import Any, Literal
 
 from sidekick.vi.money import format_vnd
 from sidekick.vi.normalize import strip_diacritics
-from sidekick.wallet.approval import verify_approval
+from sidekick.wallet.approval import approval_message, load_public_key, verify_approval
 
 MONTHLY_LIMIT = 100_000_000  # Thông tư 40/2024/TT-NHNN, kept by Thông tư 41/2025/TT-NHNN
 PER_TX_LIMIT = 50_000_000  # Ví Demo's own (fictional) per-transaction limit
@@ -52,6 +53,9 @@ CREATE TABLE IF NOT EXISTS drafts (
     draft_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, account_no TEXT NOT NULL,
     amount INTEGER NOT NULL, note TEXT, status TEXT NOT NULL, created_at TEXT NOT NULL,
     tx_id TEXT);
+CREATE TABLE IF NOT EXISTS devices (
+    device_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, public_key TEXT NOT NULL,
+    created_at TEXT NOT NULL);
 """
 
 
@@ -90,10 +94,9 @@ class WalletService:
     def __init__(
         self,
         db_path: str | Path,
-        approval_secret: str,
         today: Callable[[], dt.date] = dt.date.today,
     ) -> None:
-        self.db_path, self.secret, self.today = str(db_path), approval_secret, today
+        self.db_path, self.today = str(db_path), today
         if self.db_path != ":memory:":
             Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
@@ -335,9 +338,37 @@ class WalletService:
             "note": row["note"] or "",
         }
 
+    # --- devices (never exposed to the LLM) -------------------------------------------------------
+    def register_device(self, user_id: str, public_key_hex: str) -> dict[str, Any]:
+        """Store a device's public key. Idempotent: the same key gets the same device_id.
+
+        A real wallet would require strong authentication here (eKYC, OTP); the demo relies on
+        the same simulated login as every other endpoint.
+        """
+        self._user(user_id)
+        try:
+            load_public_key(public_key_hex)
+        except ValueError as exc:
+            raise WalletError("INVALID_DEVICE_KEY", "Khóa thiết bị không hợp lệ.") from exc
+        digest = hashlib.sha256(f"{user_id}|{public_key_hex}".encode()).hexdigest()
+        device_id = f"dev_{digest[:12]}"
+        now = dt.datetime.now().isoformat(timespec="seconds")
+        with self._lock, self._conn:
+            self._conn.execute(
+                "INSERT OR IGNORE INTO devices VALUES (?, ?, ?, ?)",
+                (device_id, user_id, public_key_hex, now),
+            )
+        return {"ok": True, "device_id": device_id}
+
     # --- write: phase 2 (never exposed to the LLM) -----------------------------------------------
     def commit(
-        self, draft_id: str, user_id: str, approval_token: str, *, acknowledge_risk: bool = False
+        self,
+        draft_id: str,
+        user_id: str,
+        *,
+        device_id: str,
+        signature: str,
+        acknowledge_risk: bool = False,
     ) -> dict[str, Any]:
         with self._lock:
             draft = self.get_draft(draft_id, user_id)
@@ -345,15 +376,17 @@ class WalletService:
                 return {"ok": True, "idempotent_replay": True, **self._receipt(draft_id, user_id)}
             if draft["status"] != "pending":
                 raise WalletError("DRAFT_NOT_PENDING", "Lệnh chuyển tiền này đã bị hủy.")
-            if not verify_approval(
-                self.secret,
-                approval_token,
-                draft_id=draft_id,
-                user_id=user_id,
-                account_no=draft["account_no"],
-                amount=draft["amount"],
+            device = self._one(
+                "SELECT public_key FROM devices WHERE device_id = ? AND user_id = ?",
+                device_id,
+                user_id,
+            )
+            if device is None or not verify_approval(
+                device["public_key"], signature, approval_message(user_id, draft)
             ):
-                raise WalletError("APPROVAL_INVALID", "Thiếu xác nhận hợp lệ từ người dùng.")
+                raise WalletError(
+                    "APPROVAL_INVALID", "Thiếu xác nhận hợp lệ từ thiết bị của người dùng."
+                )
             if (
                 self.check_recipient_risk(user_id, draft["account_no"])["level"] == "red"
                 and not acknowledge_risk

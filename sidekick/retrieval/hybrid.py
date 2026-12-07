@@ -14,13 +14,20 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol
 
+import bm25s
 import numpy as np
 
 from sidekick.config import Settings
-from sidekick.retrieval.bm25 import BM25Index
 from sidekick.retrieval.chunking import Chunk, chunk_corpus
 from sidekick.retrieval.documents import load_corpus
 from sidekick.retrieval.embeddings import Embedder, make_embedder
+from sidekick.retrieval.rerank import (
+    CachedReranker,
+    LocalReranker,
+    Reranker,
+    RerankerUnavailable,
+    VertexReranker,
+)
 from sidekick.vi.normalize import normalize_text
 from sidekick.vi.tokenize import document_tokens, query_tokens
 
@@ -67,6 +74,7 @@ class RetrievedChunk:
     score: float
     bm25_rank: int | None = None
     dense_rank: int | None = None
+    rerank_score: float | None = None
 
 
 class HybridRetriever:
@@ -80,13 +88,19 @@ class HybridRetriever:
         accent_free_shadow: bool = True,
         rrf_k: int = 60,
         candidates: int = 20,
+        reranker: Reranker | None = None,
+        rerank_candidates: int = 20,
     ) -> None:
         self.chunks = chunks
+        self.reranker, self.rerank_candidates = reranker, rerank_candidates
         self._by_id = {c.chunk_id: i for i, c in enumerate(chunks)}
         self.shadow, self.rrf_k, self.candidates = accent_free_shadow, rrf_k, candidates
         self.embedder, self.dense = embedder, dense
-        self.bm25 = BM25Index().fit(
-            [document_tokens(c.index_text, accent_free_shadow) for c in chunks]
+        # Lucene-variant Okapi BM25 (k1=1.5, b=0.75); float64 so ties rank deterministically
+        self.bm25 = bm25s.BM25(k1=1.5, b=0.75, method="lucene", dtype="float64")
+        self.bm25.index(
+            [document_tokens(c.index_text, accent_free_shadow) for c in chunks],
+            show_progress=False,
         )
         has_dense = embedder is not None and dense is not None
         if mode != "bm25" and not has_dense:
@@ -94,8 +108,12 @@ class HybridRetriever:
         self.mode: Mode = mode if has_dense else "bm25"
 
     def _bm25_ranking(self, query: str, valid: set[int]) -> list[int]:
-        hits = self.bm25.search(query_tokens(query, self.shadow), top_n=self.candidates * 3)
-        return [i for i, _ in hits if i in valid][: self.candidates]
+        tokens = query_tokens(query, self.shadow)
+        if not tokens:
+            return []
+        scores = self.bm25.get_scores(tokens)
+        top = np.argsort(-scores, kind="stable")[: self.candidates * 3]
+        return [int(i) for i in top if scores[i] > 0 and i in valid][: self.candidates]
 
     def _dense_ranking(self, query: str, valid: set[int]) -> list[int]:
         assert self.embedder is not None and self.dense is not None
@@ -119,11 +137,31 @@ class HybridRetriever:
         for ranks in (bm25_rank, dense_rank):
             for idx, r in ranks.items():
                 scores[idx] = scores.get(idx, 0.0) + 1.0 / (self.rrf_k + r)
-        ordered = sorted(scores, key=lambda i: scores[i], reverse=True)[:top_k]
+        ordered = sorted(scores, key=lambda i: scores[i], reverse=True)
+        reranked = self._rerank(query, ordered[: self.rerank_candidates])
+        if reranked:
+            ordered = sorted(reranked, key=lambda i: reranked[i], reverse=True)
         return [
-            RetrievedChunk(self.chunks[i], scores[i], bm25_rank.get(i), dense_rank.get(i))
-            for i in ordered
+            RetrievedChunk(
+                self.chunks[i], scores[i], bm25_rank.get(i), dense_rank.get(i), reranked.get(i)
+            )
+            for i in ordered[:top_k]
         ]
+
+    def _rerank(self, query: str, pool: list[int]) -> dict[int, float]:
+        """Cross-encoder scores for the pool; empty (keep the fused order) if unavailable."""
+        if self.reranker is None or not pool:
+            return {}
+        try:
+            scores = self.reranker.rerank(query, [self.chunks[i] for i in pool])
+        except RerankerUnavailable as exc:  # e.g. API disabled: switch off, say so once
+            log.error("Reranker %s switched off for this process: %s", self.reranker.name, exc)
+            self.reranker = None
+            return {}
+        except Exception as exc:  # a transient outage must not break retrieval
+            log.warning("Reranker %s failed, keeping the fused order: %s", self.reranker.name, exc)
+            return {}
+        return dict(zip(pool, scores, strict=True))
 
 
 # --- persistence -------------------------------------------------------------------------------
@@ -173,4 +211,27 @@ def build_retriever(settings: Settings) -> HybridRetriever:
         accent_free_shadow=settings.bm25_accent_free_shadow,
         rrf_k=settings.rrf_k,
         candidates=settings.retrieval_candidates,
+        reranker=make_reranker(settings),
+        rerank_candidates=settings.rerank_candidates,
     )
+
+
+DEFAULT_RERANK_MODELS = {
+    "local": "thanhtantran/Vietnamese_Reranker",
+    "vertex": "semantic-ranker-default@latest",
+}
+
+
+def make_reranker(settings: Settings) -> Reranker | None:
+    if settings.reranker == "none":
+        return None
+    model = settings.rerank_model or DEFAULT_RERANK_MODELS[settings.reranker]
+    if settings.reranker == "local":
+        return CachedReranker(LocalReranker(model), settings.rerank_cache_path)
+    if not Path(settings.vertex_credentials).exists():
+        log.warning("RERANKER=vertex but %s is missing; not reranking", settings.vertex_credentials)
+        return None
+    vertex = VertexReranker.from_key_file(
+        settings.vertex_credentials, model, settings.vertex_project
+    )
+    return CachedReranker(vertex, settings.rerank_cache_path)

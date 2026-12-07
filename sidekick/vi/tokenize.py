@@ -1,7 +1,7 @@
 """Tokenisation for BM25.
 
 Vietnamese words are often two or more syllables ("chuyển khoản", "ngân hàng"). A proper word
-segmenter (pyvi, underthesea) is an ablation for Tier 2; here we index syllables plus adjacent
+segmenter (pyvi, underthesea) would add a dependency; here we index syllables plus adjacent
 syllable bigrams, which captures most compounds with no extra dependency.
 
 Accent-free shadow tokens: many users type without diacritics ("phi rut tien"). Documents are

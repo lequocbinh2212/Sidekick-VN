@@ -1,12 +1,35 @@
+# Secrets: never commit
 .env
+.env.*
+!.env.example
+vertex-key.json
+*-key.json
+
+# Python and tooling
 .venv/
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+build/
+dist/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.coverage
+htmlcov/
+
+# Local data: wallet DB, chunk index, embedding and rerank caches, embedded Qdrant
 .data/
 .qdrant/
+
+# Evaluation runs (published results live in evals/results/)
 evals/reports/*
 !evals/reports/.gitkeep
+
+# Editors and OS
+.vscode/
+.idea/
 .DS_Store
+
+# Personal scratch file
+test.py

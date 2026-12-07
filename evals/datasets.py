@@ -1,4 +1,4 @@
-"""Load the Tier 1 evaluation set (150 items across four tracks)."""
+"""Load the evaluation set (150 items across four tracks)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Any
 
 from sidekick.vi.normalize import strip_diacritics
 
-EVAL_DIR = Path("data/eval/tier1")
+EVAL_DIR = Path("data/eval")
 
 
 def _jsonl(name: str, eval_dir: Path = EVAL_DIR) -> list[dict[str, Any]]:

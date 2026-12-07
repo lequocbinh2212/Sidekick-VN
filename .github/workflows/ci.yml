@@ -36,7 +36,7 @@ jobs:
         run: uv run pytest
 
       - name: Offline evaluation (fails on regression)
-        run: uv run python -m evals.run --tracks offline --fail-under data/eval/tier1/thresholds.yaml
+        run: uv run python -m evals.run --tracks offline --fail-under data/eval/thresholds.yaml
 
       # Runs only when the repository has an LLM_API_KEY secret configured.
       - name: LLM smoke evaluation

@@ -2,8 +2,9 @@
 
     uv run streamlit run apps/ui/app.py        (API at http://localhost:8000)
 
-The confirmation card is the important part: the API only mints an approval token when the user
-presses "Xác nhận chuyển" here, so the assistant itself can never complete a transfer.
+The confirmation card is the important part. This UI plays the user's phone: it holds a private
+key, and pressing "Xác nhận chuyển" signs the details shown on the card. The wallet only commits
+with that signature, so the assistant itself can never complete a transfer.
 """
 
 from __future__ import annotations
@@ -15,6 +16,8 @@ from typing import Any
 import httpx
 import streamlit as st
 
+from sidekick.wallet.approval import DeviceKey, approval_message
+
 API_URL = os.environ.get("API_URL", "http://localhost:8000")
 RISK_STYLE = {
     "green": ("🟢", "Người nhận quen thuộc"),
@@ -23,6 +26,15 @@ RISK_STYLE = {
 }
 
 st.set_page_config(page_title="Ví Demo · Trợ lý AI", page_icon="💬", layout="centered")
+# user messages sit on the right: avatar on the right edge, text right-aligned, indented from left
+st.markdown(
+    """<style>
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+        flex-direction: row-reverse; margin-left: 15%; text-align: right;
+    }
+    </style>""",
+    unsafe_allow_html=True,
+)
 
 
 def api(path: str, payload: dict[str, Any] | None = None) -> dict[str, Any] | list[Any]:
@@ -36,6 +48,16 @@ def api(path: str, payload: dict[str, Any] | None = None) -> dict[str, Any] | li
     if response.status_code >= 400:
         raise RuntimeError(f"{response.status_code}: {response.text}")
     return response.json()
+
+
+def device() -> tuple[DeviceKey, str]:
+    """This browser session's key pair for the current user, registered with the wallet once."""
+    devices = st.session_state.setdefault("devices", {})
+    if st.session_state.user_id not in devices:
+        key = DeviceKey()
+        registered = api("/devices", {"public_key": key.public_key_hex})
+        devices[st.session_state.user_id] = (key, registered["device_id"])
+    return devices[st.session_state.user_id]
 
 
 def new_thread() -> None:
@@ -125,6 +147,7 @@ if pending:
             type="primary",
             disabled=risk.get("level") == "red" and not acknowledge,
         ):
+            key, device_id = device()
             handle(
                 api(
                     "/confirm",
@@ -133,6 +156,8 @@ if pending:
                         "draft_id": draft["draft_id"],
                         "approve": True,
                         "acknowledge_risk": acknowledge,
+                        "device_id": device_id,
+                        "signature": key.sign(approval_message(st.session_state.user_id, draft)),
                     },
                 )
             )
@@ -153,7 +178,9 @@ if pending:
 # --- input -------------------------------------------------------------------------------------
 if prompt := st.chat_input("Hỏi về phí, hạn mức, chi tiêu, hoặc nhờ chuyển tiền…"):
     st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.spinner("Đang xử lý…"):
+    with st.chat_message("user"):  # show the prompt now, not after the reply arrives
+        st.markdown(prompt)
+    with st.chat_message("assistant"), st.spinner("Đang xử lý…"):
         try:
             handle(api("/chat", {"thread_id": st.session_state.thread_id, "message": prompt}))
         except Exception as exc:

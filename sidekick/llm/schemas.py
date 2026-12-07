@@ -26,8 +26,6 @@ class RouterDecision(BaseModel):
 
 
 class Answer(BaseModel):
-    answer: str = Field(
-        description="Answer in Vietnamese, citing chunk ids like [hc-005#phi-rut-tien]"
-    )
+    answer: str = Field(description="Answer in Vietnamese, without passage ids in the text")
     citations: list[str] = Field(description="Chunk ids actually used")
     abstain: bool = Field(description="True if the context does not contain the answer")
