@@ -3,7 +3,7 @@
 Design rules
 - The user's identity is bound when the toolbox is created (from the session), never an argument.
 - Amounts are passed as the user's own words (`amount_text`) and parsed deterministically.
-- There is no "commit" tool: moving money needs a signature from the user's device.
+- There is no "commit" tool: money moves only after the user confirms the card.
 - Every tool returns compact JSON with pre-formatted money strings, so the model copies numbers
   instead of computing or re-formatting them (which the output guard then verifies).
 """

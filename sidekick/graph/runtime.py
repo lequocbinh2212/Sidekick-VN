@@ -109,26 +109,15 @@ class AgentRuntime:
         draft_id: str,
         approve: bool,
         acknowledge_risk: bool = False,
-        device_id: str = "",
-        signature: str = "",
     ) -> TurnResult:
-        """Called when the user taps Confirm or Cancel.
-
-        The approval is the device's signature, passed through untouched: this class holds no key
-        that could produce one, and the wallet verifies it before any money moves.
-        """
+        """Called when the user taps Confirm or Cancel on the card; resumes the paused graph."""
         from langgraph.types import Command
 
         started = time.perf_counter()
         pending = self.pending(user_id, thread_id)
         if not pending or pending["draft"]["draft_id"] != draft_id:
             raise ConfirmationError("No pending confirmation for this draft in this conversation.")
-        decision = {
-            "approved": approve,
-            "acknowledge_risk": acknowledge_risk,
-            "device_id": device_id,
-            "signature": signature,
-        }
+        decision = {"approved": approve, "acknowledge_risk": acknowledge_risk}
         state = self.graph.invoke(Command(resume=decision), self._config(user_id, thread_id))
         return self._result(state, user_id, thread_id, started)
 

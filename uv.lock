@@ -3135,7 +3135,6 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "bm25s" },
-    { name = "cryptography" },
     { name = "fastapi" },
     { name = "google-genai" },
     { name = "httpx" },
@@ -3170,7 +3169,6 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "bm25s", specifier = ">=0.3.17" },
-    { name = "cryptography", specifier = ">=43" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "google-genai", specifier = ">=3.6.1" },
     { name = "httpx", specifier = ">=0.27" },

@@ -22,7 +22,6 @@ dependencies = [
     "langchain-openai>=1.8.5",
     "bm25s>=0.3.17",
     "google-genai>=3.6.1",
-    "cryptography>=43",
 ]
 
 [project.optional-dependencies]

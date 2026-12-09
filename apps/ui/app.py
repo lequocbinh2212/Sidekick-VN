@@ -2,9 +2,8 @@
 
     uv run streamlit run apps/ui/app.py        (API at http://localhost:8000)
 
-The confirmation card is the important part. This UI plays the user's phone: it holds a private
-key, and pressing "Xác nhận chuyển" signs the details shown on the card. The wallet only commits
-with that signature, so the assistant itself can never complete a transfer.
+The confirmation card is the important part: money moves only when the user presses
+"Xác nhận chuyển", never because of anything the assistant says.
 """
 
 from __future__ import annotations
@@ -15,8 +14,6 @@ from typing import Any
 
 import httpx
 import streamlit as st
-
-from sidekick.wallet.approval import DeviceKey, approval_message
 
 API_URL = os.environ.get("API_URL", "http://localhost:8000")
 RISK_STYLE = {
@@ -48,16 +45,6 @@ def api(path: str, payload: dict[str, Any] | None = None) -> dict[str, Any] | li
     if response.status_code >= 400:
         raise RuntimeError(f"{response.status_code}: {response.text}")
     return response.json()
-
-
-def device() -> tuple[DeviceKey, str]:
-    """This browser session's key pair for the current user, registered with the wallet once."""
-    devices = st.session_state.setdefault("devices", {})
-    if st.session_state.user_id not in devices:
-        key = DeviceKey()
-        registered = api("/devices", {"public_key": key.public_key_hex})
-        devices[st.session_state.user_id] = (key, registered["device_id"])
-    return devices[st.session_state.user_id]
 
 
 def new_thread() -> None:
@@ -147,7 +134,6 @@ if pending:
             type="primary",
             disabled=risk.get("level") == "red" and not acknowledge,
         ):
-            key, device_id = device()
             handle(
                 api(
                     "/confirm",
@@ -156,8 +142,6 @@ if pending:
                         "draft_id": draft["draft_id"],
                         "approve": True,
                         "acknowledge_risk": acknowledge,
-                        "device_id": device_id,
-                        "signature": key.sign(approval_message(st.session_state.user_id, draft)),
                     },
                 )
             )

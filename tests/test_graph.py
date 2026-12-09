@@ -15,7 +15,7 @@ from sidekick.retrieval.chunking import Chunk
 from sidekick.retrieval.hybrid import HybridRetriever
 from sidekick.wallet.service import WalletService
 
-from .conftest import ROOT, TODAY, sign_on_device
+from .conftest import ROOT, TODAY
 
 
 class FakeChat:
@@ -85,29 +85,10 @@ def test_transfer_waits_for_confirmation_then_commits(
     assert card["risk"]["level"] == "green"
     assert wallet.get_balance("u001")["balance_vnd"] == before  # nothing moved yet
 
-    done = runtime.confirm(
-        "u001",
-        "t1",
-        card["draft"]["draft_id"],
-        approve=True,
-        **sign_on_device(wallet, "u001", card["draft"]),
-    )
+    done = runtime.confirm("u001", "t1", card["draft"]["draft_id"], approve=True)
     assert "200.000đ" in done.reply
     assert done.pending_confirmation is None
     assert wallet.get_balance("u001")["balance_vnd"] == before - 200_000
-
-
-def test_approval_without_a_device_signature_moves_no_money(
-    wallet: WalletService, chunks: list[Chunk]
-) -> None:
-    runtime = make_runtime(wallet, chunks, transfer_script())
-    before = wallet.get_balance("u001")["balance_vnd"]
-    card = runtime.chat("u001", "t1", "chuyển 200k cho mẹ").pending_confirmation
-    assert card is not None
-    done = runtime.confirm("u001", "t1", card["draft"]["draft_id"], approve=True)
-    assert done.reply.startswith("Chưa chuyển được tiền")
-    assert wallet.get_balance("u001")["balance_vnd"] == before
-    assert wallet.get_draft(card["draft"]["draft_id"], "u001")["status"] == "pending"
 
 
 def test_declining_moves_no_money(wallet: WalletService, chunks: list[Chunk]) -> None:

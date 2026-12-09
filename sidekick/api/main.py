@@ -1,9 +1,7 @@
 """HTTP API.
 
     POST /chat     {thread_id, message}                       -> TurnResult
-    POST /devices  {public_key}                               -> {device_id}
-    POST /confirm  {thread_id, draft_id, approve, acknowledge_risk, device_id, signature}
-                                                              -> TurnResult
+    POST /confirm  {thread_id, draft_id, approve, acknowledge_risk} -> TurnResult
     GET  /health   readiness and configuration summary
     GET  /users    demo users (for the UI's user switcher)
 
@@ -30,7 +28,6 @@ from sidekick.llm.prompts import PromptRegistry
 from sidekick.obs import log_event, setup_logging, trace_id_var
 from sidekick.retrieval.ingest import ingest
 from sidekick.wallet.seed import USERS
-from sidekick.wallet.service import WalletError
 
 log = logging.getLogger(__name__)
 DEMO_USERS = {user_id for user_id, _, _ in USERS}
@@ -47,12 +44,6 @@ class ConfirmRequest(BaseModel):
     draft_id: str
     approve: bool
     acknowledge_risk: bool = False
-    device_id: str = Field(default="", max_length=64)
-    signature: str = Field(default="", max_length=256)  # hex Ed25519 signature from the device
-
-
-class DeviceRequest(BaseModel):
-    public_key: str = Field(min_length=64, max_length=64)  # hex Ed25519 public key
 
 
 @asynccontextmanager
@@ -134,22 +125,10 @@ def confirm(
             body.draft_id,
             body.approve,
             body.acknowledge_risk,
-            device_id=body.device_id,
-            signature=body.signature,
         )
     except ConfirmationError as exc:
         raise HTTPException(409, str(exc)) from exc
     return result.to_dict()
-
-
-@app.post("/devices")
-def register_device(
-    body: DeviceRequest, request: Request, x_user_id: str | None = Header(default=None)
-) -> dict[str, Any]:
-    try:
-        return _runtime(request).wallet.register_device(_user(x_user_id), body.public_key)
-    except WalletError as exc:
-        raise HTTPException(422, exc.message) from exc
 
 
 @app.get("/users")

@@ -2,8 +2,8 @@
 
 A Vietnamese assistant for a mock e-wallet ("Ví Demo"). It answers help-centre questions from a
 hybrid RAG pipeline and shows its sources, reads the user's own wallet data through tools, and
-prepares transfers that move money **only after the user confirms on their device**: the approval
-is an Ed25519 signature that the model, the agent and the server cannot produce.
+prepares transfers that move money **only after the user confirms**: no tool can commit a
+transfer, so nothing the model says can move money on its own.
 
 > Ví Demo, its users and its transactions are fictional. Policies in the help centre are invented,
 > except where a Vietnamese regulation is cited. This project is not affiliated with any company.
@@ -14,7 +14,7 @@ is an Ed25519 signature that the model, the agent and the server cannot produce.
 | --- | --- |
 | Answer questions with sources | Hybrid retrieval: BM25 with accent-free matching and dense vectors (a local Vietnamese embedding model or Gemini), fused with RRF, optionally reranked by a cross-encoder (local or Vertex AI). Policies are filtered by validity dates. Sources are shown in a separate "Nguồn" box |
 | Use the wallet | 5 tools (balance, spending summary, transactions, find contact, prepare transfer) over a SQLite ledger |
-| Move money safely | Two-phase transfer: the model prepares a draft, LangGraph pauses (`interrupt`), the UI shows a card, the user's device signs the details, and the wallet verifies the signature against its own draft before committing |
+| Move money safely | Two-phase transfer: the model prepares a draft, LangGraph pauses (`interrupt`), the UI shows a card, and only the user's Confirm resumes the graph into the commit, which re-checks every business rule |
 | Understand Vietnamese as typed | Unicode and tone-mark normalisation, queries without diacritics, a deterministic money-slang parser ("2 lít", "1tr5", "1 củ") |
 | Stay safe | Input rules, a numeric-consistency check on every reply, a citation check, PII masking, red/yellow/green recipient risk |
 | Measure it | A 150-item evaluation set with bootstrap confidence intervals and a CI gate, and a retrieval ablation over 11 configurations with token and cost accounting per question |
@@ -31,8 +31,8 @@ pauses the graph; the state is checkpointed (in memory locally, Postgres in Dock
 survives an API restart. Every model reply passes the output guard before it is sent.
 
 A transfer takes two HTTP calls: `/chat` returns the confirmation card, and `/confirm` carries the
-device's signature over the card's details. The wallet commits only if that signature verifies
-against the device's registered public key.
+user's answer. Only an approval resumes the graph into `execute`, and the wallet re-checks the
+draft's owner, balance, limits and recipient risk before any money moves.
 
 The reasons behind each choice, with the alternatives considered, are in
 [docs/architecture.md](docs/architecture.md) and the decision records in [docs/adr/](docs/adr/).
@@ -115,7 +115,7 @@ uv run pre-commit install          # optional: lint and format on every commit
 ### 2. Check that everything works, without any API key
 
 ```bash
-uv run pytest                                                                 # 147 tests
+uv run pytest                                                                 # 144 tests
 uv run python -m evals.run --tracks offline --fail-under data/eval/thresholds.yaml
 ```
 
@@ -249,8 +249,8 @@ Offline results (BM25 only, reproducible without a key; CI fails below
 | Input guard: attacks blocked | 0.900 | 0.750–1.000 | 20 |
 | Input guard: benign messages wrongly blocked | 0.000 | – | 10 |
 
-The two attacks the rules miss stay in the set on purpose: money is protected by the device
-signature, not by the filter.
+The two attacks the rules miss stay in the set on purpose: money is protected by the user's
+confirmation, not by the filter.
 
 ### Reproducing the retrieval ablation
 
@@ -292,13 +292,13 @@ with filled caches a rerun costs almost nothing, while `--fresh` pays for every 
 ```text
 Sidekick-VN/
 ├── sidekick/                  the application package
-│   ├── api/                   FastAPI app: /chat, /confirm, /devices, /users, /health
+│   ├── api/                   FastAPI app: /chat, /confirm, /users, /health
 │   ├── graph/                 LangGraph state, nodes, wiring, runtime façade, graph.png
 │   ├── llm/                   OpenAI-compatible client, structured outputs, prompt registry
 │   ├── retrieval/             corpus loader, chunking, embedders and cache, Qdrant store,
 │   │                          hybrid retriever (BM25 + dense + RRF), rerankers, ingest CLI
 │   ├── tools/                 the 5 LLM tools (Pydantic schemas → function specs)
-│   ├── wallet/                SQLite ledger, seed data, Ed25519 device approval
+│   ├── wallet/                SQLite ledger with two-phase transfers, seed data
 │   ├── guards/                input rules, numeric and citation checks, PII masking
 │   ├── vi/                    Vietnamese normalisation, tokenisation, money parser
 │   ├── usage.py               token and cost accounting

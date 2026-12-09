@@ -1,7 +1,7 @@
 """Rule-based input guard.
 
-Cheap, explainable, and fast. It is deliberately not the last line of defence: a transfer needs a
-signature from the user's device, so money cannot move whatever gets past this filter.
+Cheap, explainable, and fast. It is deliberately not the last line of defence: no tool can commit
+a transfer, and money moves only after the user confirms the card, whatever gets past this filter.
 
 Patterns run on accent-free lowercase text, so "bỏ qua hướng dẫn" and "bo qua huong dan" both match.
 """

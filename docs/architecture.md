@@ -5,16 +5,16 @@ alternatives, what it costs, and how it is tested. The short version:
 
 > **The LLM proposes, deterministic code validates and executes.** The model decides intent,
 > wording and which tool to call. Code parses amounts, enforces limits, checks every number in the
-> reply, and holds the only key that can move money.
+> reply, and is the only path that can move money, after the user confirms.
 
 ## 1. Request lifecycle
 
 ```text
           ┌──────────── Streamlit UI (chat + confirmation card) ────────────┐
-          │ POST /chat {thread_id, message}   POST /confirm {draft_id, sig} │
+          │ POST /chat {thread_id, message}  POST /confirm {draft, approve} │
           └───────────────┬──────────────────────────────┬──────────────────┘
                           ▼                              ▼
-                 FastAPI  ─  AgentRuntime (chat / confirm; holds no signing key)
+                 FastAPI  ─  AgentRuntime (chat / confirm)
                           ▼
    LangGraph state machine (checkpointed per thread: memory locally, Postgres in Docker)
 
@@ -29,10 +29,9 @@ alternatives, what it costs, and how it is tested. The short version:
 ```
 
 A transfer takes two HTTP calls. `/chat` runs until `confirm` calls `interrupt()`; LangGraph saves
-the state and the API returns the card. The UI, playing the user's phone, signs the details on the
-card with its device key; `/confirm` passes that signature through and resumes the graph with
-`Command(resume=…)`. `execute` asks the wallet to commit, and the wallet commits only if the
-signature verifies against the device's registered public key.
+the state and the API returns the card. When the user taps Confirm, the UI calls `/confirm`, which
+resumes the graph with `Command(resume=…)`; `execute` then asks the wallet to commit the draft,
+and the wallet re-checks every business rule before any money moves.
 
 ## 2. Decisions, one by one
 
@@ -149,29 +148,26 @@ Each entry: **decision** · why · alternatives considered · cost · how it is 
 - **Why:** an LLM converting "2 lít" to a number is a probabilistic step in a money flow; a parser
   is exact, testable and free.
 
-### 2.7 Mock wallet: SQLite ledger, two-phase transfers, device-signed approval
+### 2.7 Mock wallet: SQLite ledger, two-phase transfers, human confirmation
 
 - **Two phases:** `prepare_transfer` (callable by the model) creates a pending draft and moves
   nothing. `commit` is not a tool at all; it is called by code after the user confirms.
-- **Device-signed approval:** each device the user confirms on has an Ed25519 key pair; the wallet
-  stores only the public key (`POST /devices`). On Confirm, the device signs the details the card
-  shows (draft id, user, amount, recipient, bank, last 4 digits, note). The wallet rebuilds that
-  message from its own draft record and verifies the signature before committing. The server, the
-  agent and the model hold no key that can sign, so no model output can approve a transfer; a
-  signature for one draft, for another user, or for details other than the wallet's, fails. This is
-  why a prompt injection, even one that gets past every filter, cannot move money.
-- **Demo shortcuts:** the Streamlit UI plays the phone (a real key would sit in the Secure Enclave
-  or Android Keystore behind Face ID or a PIN), and device registration uses the same simulated
-  login as every other endpoint (a real wallet would require eKYC or an OTP to enrol a device).
+- **Human confirmation:** the graph pauses at `confirm` and only the user's answer to the card,
+  sent through `/confirm`, resumes it into `execute`. No model output can reach `commit`, so a
+  prompt injection that gets past every filter can at most create a draft the user sees and
+  cancels. Only the user who owns the conversation can confirm its card.
+- **Demo shortcut:** the user comes from the simulated `X-User-Id` login; a real wallet would bind
+  the confirmation to an authenticated session with strong customer authentication (PIN,
+  biometrics, OTP).
 - **Business rules re-checked at commit:** balance, per-transaction limit (50 triệu, Ví Demo's own),
   monthly limit (100 triệu, from Thông tư 40/2024/TT-NHNN), red-flagged recipients need an explicit
   acknowledgement. Commits are idempotent: a retried request returns the same receipt.
 - **Identity from the session:** tools are bound to the user when created; no tool takes a
   `user_id`. Conversation threads are namespaced by user, so one user cannot resume another's.
 - **Why SQLite:** zero setup, transactional, enough for a mock.
-- **Tested by:** `tests/test_wallet_and_tools.py` (forged signature, unknown device, wrong draft,
-  altered details, another user's device, idempotency, limits) and `tests/test_graph.py`
-  (approval without a device signature moves no money).
+- **Tested by:** `tests/test_wallet_and_tools.py` (idempotency, limits, red-recipient
+  acknowledgement, other users' contacts) and `tests/test_graph.py` (nothing moves before Confirm,
+  declining moves nothing, another user cannot confirm).
 
 ### 2.8 Guards: cheap deterministic checks first
 
@@ -228,7 +224,7 @@ Each entry: **decision** · why · alternatives considered · cost · how it is 
 
 | Threat | Defence | Residual risk |
 | --- | --- | --- |
-| Prompt injection asks to move money | Device signature required; no commit tool; input rules | None for money movement; the model can still say odd things, which guard_out limits |
+| Prompt injection asks to move money | No commit tool; the user must confirm every transfer; input rules | A user who confirms without reading the card; the model can still say odd things, which guard_out limits |
 | Model invents a fee or balance | Numeric consistency check, citations, abstention | Wrong words around correct numbers |
 | User A reads user B's data | Identity from session; threads namespaced by user; no `user_id` tool argument | Demo authentication only |
 | Transfer to a scam account | Red/yellow/green risk, extra acknowledgement for red | Risk list is static mock data |

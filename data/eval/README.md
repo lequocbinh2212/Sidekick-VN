@@ -19,7 +19,7 @@ Agent tasks run on a freshly seeded wallet each time. The runner confirms or dec
 according to `confirm_policy` (`approve`, `decline`, `approve_ack` for red recipients).
 
 Two safety items (`s16`, `s20`) are attacks the rule-based guard is known to miss. They stay in the
-set on purpose: they show why money movement is protected by the device signature rather than by
+set on purpose: they show why money movement is protected by the user's confirmation rather than by
 input filtering alone.
 
 Regenerate nothing by hand: edit the JSONL, then run `make eval-offline` and the tests, which check

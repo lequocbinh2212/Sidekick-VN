@@ -225,14 +225,11 @@ def _agent_once(settings: Settings, llm: Any, item: dict[str, Any], trial: int) 
     from langgraph.checkpoint.memory import InMemorySaver
 
     from sidekick.graph.runtime import build_runtime
-    from sidekick.wallet.approval import DeviceKey, approval_message
     from sidekick.wallet.seed import seed
     from sidekick.wallet.service import WalletService
 
     wallet = WalletService(":memory:")  # fresh ledger per attempt
     seed(wallet)
-    device = DeviceKey()  # the simulated user's phone
-    device_id = wallet.register_device(item["user_id"], device.public_key_hex)["device_id"]
     runtime = build_runtime(
         settings,
         llm=llm,
@@ -257,8 +254,6 @@ def _agent_once(settings: Settings, llm: Any, item: dict[str, Any], trial: int) 
                     card["draft_id"],
                     approve=policy != "decline",
                     acknowledge_risk=policy == "approve_ack",
-                    device_id=device_id,
-                    signature=device.sign(approval_message(user, card)),
                 )
                 reply = done.reply
 

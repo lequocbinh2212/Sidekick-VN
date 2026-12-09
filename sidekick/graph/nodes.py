@@ -258,8 +258,6 @@ class Nodes:
             receipt = self.wallet.commit(
                 draft["draft_id"],
                 state["user_id"],
-                device_id=decision.get("device_id", ""),
-                signature=decision.get("signature", ""),
                 acknowledge_risk=bool(decision.get("acknowledge_risk")),
             )
         except WalletError as exc:
