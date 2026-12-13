@@ -8,8 +8,10 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
 from sidekick.config import Settings
+from sidekick.graph.nodes import Nodes
 from sidekick.graph.runtime import AgentRuntime, ConfirmationError, build_runtime
-from sidekick.llm.client import ChatResult, ToolCall
+from sidekick.llm.client import ChatResult, StructuredOutputError, ToolCall
+from sidekick.llm.prompts import PromptRegistry
 from sidekick.llm.schemas import Answer, RouterDecision
 from sidekick.retrieval.chunking import Chunk
 from sidekick.retrieval.hybrid import HybridRetriever
@@ -161,3 +163,30 @@ def test_new_message_cancels_stale_confirmation(wallet: WalletService, chunks: l
     turn = runtime.chat("u001", "t1", "Nên mua cổ phiếu nào?")
     assert turn.pending_confirmation is None
     assert wallet.get_draft(card["draft"]["draft_id"], "u001")["status"] == "cancelled"
+
+
+class BrokenRouter(FakeChat):
+    def structured(self, messages: list[dict[str, Any]], schema: type) -> Any:
+        raise StructuredOutputError("invalid JSON")
+
+
+@pytest.mark.parametrize(
+    ("message", "intent"),
+    [
+        ("chuyển tiền cho mẹ", "action"),
+        ("chuyen tien cho me", "action"),
+        ("kể chuyện cười đi", "knowledge"),  # chuyện = story
+        ("chuyến bay mấy giờ", "knowledge"),  # chuyến = trip
+    ],
+)
+def test_router_fallback_reads_only_chuyen_as_transfer(
+    wallet: WalletService, chunks: list[Chunk], message: str, intent: str
+) -> None:
+    nodes = Nodes(
+        llm=BrokenRouter(),
+        retriever=HybridRetriever(chunks, mode="bm25"),
+        wallet=wallet,
+        prompts=PromptRegistry(str(ROOT / "prompts")),
+        settings=Settings(_env_file=None),
+    )
+    assert nodes.route({"message": message})["intent"] == intent

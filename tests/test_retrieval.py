@@ -8,13 +8,16 @@ gated in CI by data/eval/thresholds.yaml.
 from __future__ import annotations
 
 import datetime as dt
+from pathlib import Path
 
 import pytest
 
+from sidekick.config import Settings
 from sidekick.retrieval.chunking import Chunk, chunk_corpus, chunk_document
 from sidekick.retrieval.documents import parse_markdown
 from sidekick.retrieval.embeddings import HashEmbedder
-from sidekick.retrieval.hybrid import HybridRetriever, InMemoryDenseStore
+from sidekick.retrieval.hybrid import HybridRetriever, InMemoryDenseStore, build_retriever
+from sidekick.retrieval.ingest import ingest
 
 from .conftest import TODAY
 
@@ -142,6 +145,37 @@ def test_real_corpus_hides_superseded_article(chunks: list[Chunk]) -> None:
 # --- hybrid fusion ----------------------------------------------------------------------------
 def test_hybrid_without_vectors_falls_back_to_bm25(mini_chunks: list[Chunk]) -> None:
     assert HybridRetriever(mini_chunks, mode="hybrid").mode == "bm25"
+
+
+def test_vectors_are_used_only_from_the_ingested_collection(tmp_path: Path) -> None:
+    """Another collection may hold vectors of another model: never query it."""
+    from sidekick.retrieval.dense import QdrantStore
+
+    def settings(collection: str) -> Settings:
+        return Settings(
+            embedding_provider="hash",
+            reranker="none",
+            retrieval_mode="hybrid",
+            index_dir=str(tmp_path / "index"),
+            qdrant_url="",
+            qdrant_path=str(tmp_path / "qdrant"),
+            qdrant_collection=collection,
+        )
+
+    ingest(settings("ingested"))
+    other = QdrantStore("other", "", str(tmp_path / "qdrant"))  # leftover, 8-d vectors
+    other.recreate(dim=8)
+    other.upsert([Chunk("x#y", "x", "t", "s", "text")], [[0.1] * 8])
+    other.client.close()
+
+    ingested = build_retriever(settings("ingested"))
+    assert ingested.mode == "hybrid"
+    assert isinstance(ingested.dense, QdrantStore)
+    ingested.dense.client.close()  # embedded Qdrant allows one client at a time
+
+    retriever = build_retriever(settings("other"))
+    assert retriever.mode == "bm25" and retriever.dense is None
+    assert retriever.retrieve("phí rút tiền", top_k=1)
 
 
 def test_rrf_scores_are_sum_of_reciprocal_ranks(mini_chunks: list[Chunk]) -> None:

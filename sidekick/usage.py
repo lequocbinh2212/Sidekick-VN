@@ -10,7 +10,8 @@ What each call records:
   reasoning (thinking) tokens. Taken from the provider's `usage` field. When the provider does not
   report cache hits, every input token counts as a miss (a small overestimate).
 - Embeddings: input tokens. The Gemini API does not return them, so they are counted with its free
-  `count_tokens` endpoint, and only while a meter is active: the app itself never makes that call.
+  `count_tokens` endpoint, only while a meter is active (evals, and each API /chat or /confirm
+  request): one extra request per embedding call.
 - Reranking: requests, because the Ranking API is priced per query, not per token.
 
 Calls answered by our own caches are recorded with `local_cache=True`: nothing is billed, but the

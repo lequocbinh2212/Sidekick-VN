@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -42,7 +43,9 @@ TOOL_LOOP_FALLBACK_REPLY = (
     'Xin lỗi, mình chưa xử lý được yêu cầu này. Bạn có thể nói rõ hơn, hoặc gõ "gặp nhân viên".'
 )
 CANCELLED_REPLY = "Đã hủy lệnh chuyển tiền. Không có khoản tiền nào được chuyển."
-_ACTION_HINTS = ("chuyen", "ck ", "so du", "chi tieu", "tieu bao nhieu", "giao dich cua")
+_ACTION_HINTS = ("ck ", "so du", "chi tieu", "tieu bao nhieu", "giao dich cua")
+# "chuyển" or unaccented "chuyen", not "chuyện" (story), "chuyến" (trip), "chuyên", "chuyền"
+_TRANSFER_RE = re.compile(r"\bchuy(?:ển|en)\b")
 
 
 class Nodes:
@@ -110,9 +113,10 @@ class Nodes:
             }
         except StructuredOutputError:
             plain = strip_diacritics(state["message"]).lower() + " "
+            transfer = _TRANSFER_RE.search(state["message"].lower())
             intent = (
                 "action"
-                if find_amounts(plain) or any(h in plain for h in _ACTION_HINTS)
+                if find_amounts(plain) or transfer or any(h in plain for h in _ACTION_HINTS)
                 else "knowledge"
             )
             log_event(log, "router_fallback", intent=intent)

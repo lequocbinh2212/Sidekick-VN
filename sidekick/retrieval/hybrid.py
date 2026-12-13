@@ -194,7 +194,13 @@ def build_retriever(settings: Settings) -> HybridRetriever:
     if settings.retrieval_mode != "bm25" and settings.embedding_provider != "none":
         embedder = make_embedder(settings)
         meta = json.loads(meta_path(settings).read_text()) if meta_path(settings).exists() else {}
-        if embedder is not None and meta.get("embedder") == embedder.name:
+        # Use the vectors only if the last ingest wrote them with this embedder to this collection:
+        # another collection may hold vectors of another model (or size) and fail at query time.
+        if (
+            embedder is not None
+            and meta.get("embedder") == embedder.name
+            and meta.get("collection") == settings.qdrant_collection
+        ):
             from sidekick.retrieval.dense import QdrantStore
 
             store = QdrantStore(
@@ -202,7 +208,10 @@ def build_retriever(settings: Settings) -> HybridRetriever:
             )
             dense = store if store.exists() else None
         else:
-            log.warning("Vector index missing or built with another embedder; run `make ingest`")
+            log.warning(
+                "Vector index missing or built with another embedder or collection; "
+                "run `make ingest`"
+            )
     return HybridRetriever(
         chunks,
         mode=settings.retrieval_mode,

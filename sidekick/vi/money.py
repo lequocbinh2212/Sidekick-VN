@@ -64,7 +64,7 @@ _AMOUNT_RE = re.compile(
     r"(?P<hundred>tram)\s*(?:nghin|ngan|k)(?![a-z])"
     rf"|(?P<big>{_alt(_BIG)})(?![a-z])"
     r"(?:\s*(?P<bruoi>ruoi)\b"
-    r"|\s*(?P<bminor>\d{1,3})(?![\d.,])(?:\s*(?P<bminor_unit>nghin|ngan|k)(?![a-z]))?)?"
+    r"|\s*(?P<bminor>\d{1,3})(?!\d|[.,]\d)(?:\s*(?P<bminor_unit>nghin|ngan|k)(?![a-z]))?)?"
     rf"|(?P<small>{_alt(_SMALL)})(?![a-z])"
     r"(?:\s*(?P<sruoi>ruoi)\b|(?P<sminor>\d)(?!\d))?"
     rf"|(?P<cur>{_alt(_CURRENCY)})(?![a-z])"

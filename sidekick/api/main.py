@@ -1,7 +1,7 @@
 """HTTP API.
 
-    POST /chat     {thread_id, message}                       -> TurnResult
-    POST /confirm  {thread_id, draft_id, approve, acknowledge_risk} -> TurnResult
+    POST /chat     {thread_id, message}                       -> TurnResult + usage
+    POST /confirm  {thread_id, draft_id, approve, acknowledge_risk} -> TurnResult + usage
     GET  /health   readiness and configuration summary
     GET  /users    demo users (for the UI's user switcher)
 
@@ -16,6 +16,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -23,15 +24,17 @@ from fastapi import FastAPI, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from sidekick.config import get_settings
-from sidekick.graph.runtime import AgentRuntime, ConfirmationError, build_runtime
+from sidekick.graph.runtime import AgentRuntime, ConfirmationError, TurnResult, build_runtime
 from sidekick.llm.prompts import PromptRegistry
 from sidekick.obs import log_event, setup_logging, trace_id_var
 from sidekick.retrieval.ingest import ingest
+from sidekick.usage import Price, load_prices, track_usage
 from sidekick.wallet.seed import USERS
 
 log = logging.getLogger(__name__)
 DEMO_USERS = {user_id for user_id, _, _ in USERS}
 GRAPH_PNG = Path(__file__).resolve().parents[1] / "graph" / "graph.png"
+PRICES = Path("evals/pricing.yaml")
 
 
 class ChatRequest(BaseModel):
@@ -107,11 +110,23 @@ def _user(x_user_id: str | None) -> str:
     return user_id
 
 
+@cache
+def _prices() -> dict[str, Price]:
+    return load_prices(PRICES) if PRICES.exists() else {}
+
+
+def _metered(turn: Callable[[], TurnResult]) -> dict[str, Any]:
+    """Run one turn; add the tokens and USD cost of every paid call it made (`usage`)."""
+    with track_usage() as meter:
+        result = turn()
+    return {**result.to_dict(), "usage": {**meter.totals(), **meter.cost(_prices())}}
+
+
 @app.post("/chat")
 def chat(
     body: ChatRequest, request: Request, x_user_id: str | None = Header(default=None)
 ) -> dict[str, Any]:
-    return _runtime(request).chat(_user(x_user_id), body.thread_id, body.message).to_dict()
+    return _metered(lambda: _runtime(request).chat(_user(x_user_id), body.thread_id, body.message))
 
 
 @app.post("/confirm")
@@ -119,16 +134,17 @@ def confirm(
     body: ConfirmRequest, request: Request, x_user_id: str | None = Header(default=None)
 ) -> dict[str, Any]:
     try:
-        result = _runtime(request).confirm(
-            _user(x_user_id),
-            body.thread_id,
-            body.draft_id,
-            body.approve,
-            body.acknowledge_risk,
+        return _metered(
+            lambda: _runtime(request).confirm(
+                _user(x_user_id),
+                body.thread_id,
+                body.draft_id,
+                body.approve,
+                body.acknowledge_risk,
+            )
         )
     except ConfirmationError as exc:
         raise HTTPException(409, str(exc)) from exc
-    return result.to_dict()
 
 
 @app.get("/users")

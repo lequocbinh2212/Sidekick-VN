@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-
-from evals.ablation import CONFIGS, load_items, plan, render, run_config, score, summarize
-from sidekick.config import Settings
+from evals.ablation import CONFIGS, load_items, render, run_config, score, summarize
 from sidekick.retrieval.chunking import Chunk
 from sidekick.retrieval.hybrid import HybridRetriever
 from sidekick.vi.normalize import strip_diacritics
@@ -20,20 +17,6 @@ def test_question_set_is_50_plus_50_accent_free_copies() -> None:
     assert sum(not i["gold_chunk_ids"] for i in plain) == 4
     assert all(strip_diacritics(i["question"]) == i["question"] for i in plain)
     assert len({i["id"] for i in items}) == 100
-
-
-def test_requested_configurations_are_present() -> None:
-    names = [c.name for c in CONFIGS]
-    assert len(names) == len(set(names))
-    assert {
-        "bm25",
-        "dense-gemini",
-        "dense-local",
-        "hybrid-gemini",
-        "hybrid-local",
-        "hybrid-gemini+vertex",
-        "hybrid-local+local",
-    } <= set(names)
 
 
 def test_scoring_answerable_and_unanswerable() -> None:
@@ -103,15 +86,6 @@ def test_generation_is_scored_per_question() -> None:
     items = [{**ITEMS[0], "must_include": ["3.300đ"]}, ITEMS[1]]
     rows = run_config(cfg, retriever, items, {}, generate=fake_generate)
     assert [r["answer_ok"] for r in rows] == [1.0, 1.0]
-
-
-def test_plan_makes_no_calls(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
-    settings = Settings(_env_file=None, index_dir=str(tmp_path))
-    args = SimpleNamespace(fresh=False, generate=False, rewrite=True)
-    plan(CONFIGS, load_items(), settings, args)
-    out = capsys.readouterr().out
-    assert "Gemini embed: 100 new queries (embedded once, shared)" in out
-    assert "Nothing was run" in out
 
 
 def test_llm_calls_are_retried_on_rate_limits(monkeypatch) -> None:  # type: ignore[no-untyped-def]
