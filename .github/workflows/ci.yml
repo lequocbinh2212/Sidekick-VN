@@ -38,12 +38,13 @@ jobs:
       - name: Offline evaluation (fails on regression)
         run: uv run python -m evals.run --tracks offline --fail-under data/eval/thresholds.yaml
 
-      # Runs only when the repository has an LLM_API_KEY secret configured.
+      # Runs only when the repository has an LLM_API_KEY secret configured. The endpoint and model
+      # default to Gemini; set the LLM_BASE_URL / LLM_MODEL repository variables to override.
       - name: LLM smoke evaluation
         if: ${{ env.LLM_API_KEY != '' }}
         env:
-          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
-          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai/' }}
+          LLM_MODEL: ${{ vars.LLM_MODEL || 'gemini-3.1-flash-lite' }}
           EMBEDDING_PROVIDER: none
         run: uv run python -m evals.run --tracks router,knowledge --limit 10
 

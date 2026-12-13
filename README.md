@@ -25,17 +25,15 @@ transfer, so nothing the model says can move money on its own.
 
 Every message goes through an input guard, then a router that classifies the intent and rewrites the
 question as a standalone query. Knowledge questions go to `answer` (retrieve, then answer only from
-the passages), small talk to `converse`, and wallet requests to `act`, a tool loop capped at
-`MAX_TOOL_STEPS`. When `act` prepares a transfer, `risk_check` grades the recipient and `confirm`
-pauses the graph; the state is checkpointed (in memory locally, Postgres in Docker), so the pause
-survives an API restart. Every model reply passes the output guard before it is sent.
+the passages), small talk and out-of-scope requests to `converse`, and wallet requests to `act`, a
+tool loop capped at `MAX_TOOL_STEPS`. When `act` prepares a transfer, `risk_check` grades the
+recipient and `confirm` pauses the graph. The state is checkpointed per conversation: in memory
+locally, and in Postgres in Docker, where the pause survives an API restart. Every model reply
+passes the output guard before it is sent.
 
 A transfer takes two HTTP calls: `/chat` returns the confirmation card, and `/confirm` carries the
 user's answer. Only an approval resumes the graph into `execute`, and the wallet re-checks the
 draft's owner, balance, limits and recipient risk before any money moves.
-
-The reasons behind each choice, with the alternatives considered, are in
-[docs/architecture.md](docs/architecture.md) and the decision records in [docs/adr/](docs/adr/).
 
 ## Retrieval ablation: main results
 
@@ -45,13 +43,21 @@ in 9 experiments (47 configuration runs, 4,700 scored questions). The full write
 per experiment and the command that reproduces it, is
 [evals/results/ablation/summary.md](evals/results/ablation/summary.md).
 
-| Configuration | Accented Hit@1 / Hit@5 / MRR | No diacritics Hit@5 | ... with the router rewrite | Correct answers end to end (accented / no diacritics) |
+Read the table left to right; each column adds one stage of the pipeline:
+
+| Configuration | 1. Accented questions (E1)<br>Hit@1 / Hit@5 / MRR | 2. No diacritics (E1)<br>Hit@1 / Hit@5 / MRR | 3. No diacritics + router rewrite (E2)<br>Hit@1 / Hit@5 / MRR | 4. Correct answers end to end (E4)<br>accented / no diacritics |
 | --- | --- | --- | --- | --- |
-| BM25 only | 0.848 / 0.870 / 0.864 | 0.870 | 0.913 | 0.957 / 0.913 |
-| Gemini hybrid | 0.848 / 0.957 / 0.884 | 0.913 | 0.935 | 0.978 / 0.935 |
-| Local hybrid + local reranker | 0.891 / 0.978 / 0.935 | 0.543 | 0.978 | 0.957 / 0.978 |
-| Local hybrid + Vertex reranker | **1.000 / 1.000 / 1.000** | 0.913 | **1.000** | **1.000 / 1.000** |
-| Gemini hybrid + Vertex reranker | **1.000 / 1.000 / 1.000** | 0.957 | **1.000** | **1.000 / 1.000** |
+| BM25 only | 0.848 / 0.870 / 0.864 | 0.826 / 0.870 / 0.842 | 0.870 / 0.913 / 0.889 | 0.957 / 0.913 |
+| Gemini hybrid | 0.848 / 0.957 / 0.884 | 0.826 / 0.913 / 0.863 | 0.913 / 0.935 / 0.923 | 0.978 / 0.935 |
+| Local hybrid + local reranker | 0.891 / 0.978 / 0.935 | 0.261 / 0.543 / 0.387 | 0.913 / 0.978 / 0.942 | 0.957 / 0.978 |
+| Local hybrid + Vertex reranker | **1.000 / 1.000 / 1.000** | 0.761 / 0.913 / 0.830 | **0.978 / 1.000 / 0.989** | **1.000 / 1.000** |
+| Gemini hybrid + Vertex reranker | **1.000 / 1.000 / 1.000** | 0.804 / 0.957 / 0.862 | **0.978 / 1.000 / 0.989** | **1.000 / 1.000** |
+
+- **Column 1:** how well retrieval ranks questions typed with diacritics.
+- **Column 2:** the same questions typed without diacritics, searched as typed.
+- **Column 3:** the router's rewrite runs first, as it does in the app, and restores the diacritics.
+- **Column 4:** the app's full path (rewrite, retrieval, answer): the share of answerable questions
+  whose answer contains every required fact.
 
 46 answerable questions per variant; one question moves a score by 2.2 points.
 
@@ -115,7 +121,7 @@ uv run pre-commit install          # optional: lint and format on every commit
 ### 2. Check that everything works, without any API key
 
 ```bash
-uv run pytest                                                                 # 144 tests
+uv run pytest                                                                 # 149 tests
 uv run python -m evals.run --tracks offline --fail-under data/eval/thresholds.yaml
 ```
 
@@ -148,8 +154,9 @@ Then choose the retrieval stack. These settings come from the ablation results:
 | Free, on a GPU | `local` | `local` | Downloads two models of about 2.3 GB each from Hugging Face on first use; set `RERANK_CANDIDATES=10` |
 | Best answers | `local` | `vertex` | Needs the Vertex AI setup below |
 
-Every setting is documented in [.env.example](.env.example). Embeddings and rerank scores are
-cached in `.data/index/`, so repeated questions and re-ingests cost nothing.
+The main settings are documented in [.env.example](.env.example); the rest keep the defaults in
+[sidekick/config.py](sidekick/config.py). Embeddings and rerank scores are cached in
+`.data/index/`, so repeated questions and re-ingests cost nothing.
 
 ### 4. Optional: the Vertex AI reranker
 
@@ -161,8 +168,8 @@ cached in `.data/index/`, so repeated questions and re-ingests cost nothing.
    It is listed in `.gitignore` and `.dockerignore`; never commit it.
 4. Set `RERANKER=vertex` in `.env`. `VERTEX_PROJECT` defaults to the project in the key file.
 
-If the key is missing or the API refuses (disabled, no permission), the app logs one error and
-keeps the fused order, so retrieval never breaks.
+If the key is missing or the API refuses (disabled, no permission), the app logs it once and keeps
+the fused order, so retrieval never breaks.
 
 ### 5. Build the index and run the app
 
@@ -265,25 +272,82 @@ What it needs:
 - a GPU for the `local` configurations, or `--device cpu`. Stop the API first: both load the local
   models.
 
-```bash
-uv run python -m evals.ablation --list     # the 11 configurations
-uv run python -m evals.ablation --plan     # what would be called; makes no calls
+Every run scores 100 questions: the 50 written knowledge questions and an accent-free copy of each.
+Configuration names read `<first stage>-<embedder>+<reranker>`: `hybrid-local+vertex` is BM25 plus
+local embeddings, fused with RRF, then reranked by Vertex AI. `--list` prints all 11.
 
-# The 9 experiments of the published study, in order (E1 fills the caches the others reuse)
+| Option | What it does |
+| --- | --- |
+| `--list` | Print the 11 configurations and exit |
+| `--plan` | Print which models and APIs each configuration would call, and how many Gemini query embeddings are not cached yet; calls nothing |
+| `--configs a,b,…` | Run only these configurations (default: all 11) |
+| `--limit N` | Use only the first N questions of each variant, for a quick trial |
+| `--rewrite` | Rewrite each question with the router LLM before retrieval, as the app does (one LLM call per question, shared by every configuration) |
+| `--generate` | Also answer each question with the LLM from the top 5 passages, and score whether the answer is correct or correctly declined (one LLM call per question per configuration) |
+| `--abstain RERANKER=SCORE` | Return no passages when the top score of that reranker is below `SCORE`; repeat it for each reranker |
+| `--fresh` | Start from empty embedding and rerank caches, so every call is real and paid: use it to measure true latency and cost |
+| `--device cpu` | Run the local models on the CPU instead of the GPU |
+| `--label NAME` | Name the run; the name goes into the output folder and the CSVs |
+| `--out DIR` | Where to write the run (default `evals/reports`) |
+
+Two settings are also read from the environment for one run: `RERANK_CANDIDATES` (how many fused
+candidates the reranker rescores, default 20) and `EMBEDDING_DIM` (Gemini embedding size, default
+768).
+
+```bash
+uv run python -m evals.ablation --list
+uv run python -m evals.ablation --plan
+```
+
+The 9 runs of the published study, in order. Run E1 first: it fills the embedding and rerank caches
+that the later runs reuse.
+
+```bash
+# E1 core: all 11 configurations, retrieval only. The baseline for every other run.
 uv run python -m evals.ablation --label core
+
+# E2 rewrite: all 11 again, with the router's rewrite before retrieval, as in the app.
 uv run python -m evals.ablation --rewrite --label rewrite
-uv run python -m evals.ablation --configs hybrid-gemini+vertex,hybrid-local+local,hybrid-local+vertex,hybrid-gemini+local,bm25+vertex --abstain vertex=0.3 --abstain local=0.05 --label abstain
-uv run python -m evals.ablation --rewrite --generate --configs bm25,hybrid-gemini,hybrid-local+local,hybrid-local+vertex,hybrid-gemini+vertex --label generate
-uv run python -m evals.ablation --fresh --configs dense-local,hybrid-local+local,hybrid-gemini+vertex,hybrid-local+vertex,bm25+vertex --label fresh
-RERANK_CANDIDATES=10 uv run python -m evals.ablation --configs hybrid-local+local,hybrid-local+vertex,hybrid-gemini+vertex --label rerank10
-RERANK_CANDIDATES=50 uv run python -m evals.ablation --configs hybrid-local+local,hybrid-local+vertex,hybrid-gemini+vertex --label rerank50
+
+# E3 abstain: can a rerank-score threshold decline unanswerable questions?
+# The 5 reranked configurations; thresholds picked from E1's scores.
+uv run python -m evals.ablation \
+  --configs hybrid-gemini+vertex,hybrid-local+local,hybrid-local+vertex,hybrid-gemini+local,bm25+vertex \
+  --abstain vertex=0.3 --abstain local=0.05 \
+  --label abstain
+
+# E4 generate: end to end (rewrite, retrieve, answer) on 5 representative configurations.
+uv run python -m evals.ablation --rewrite --generate \
+  --configs bm25,hybrid-gemini,hybrid-local+local,hybrid-local+vertex,hybrid-gemini+vertex \
+  --label generate
+
+# E5 fresh: latency and cost with empty caches, for the candidate production setups.
+uv run python -m evals.ablation --fresh \
+  --configs dense-local,hybrid-local+local,hybrid-gemini+vertex,hybrid-local+vertex,bm25+vertex \
+  --label fresh
+
+# E6 rerank depth: rerank 10 or 50 fused candidates instead of 20 (E1 is the 20 point).
+RERANK_CANDIDATES=10 uv run python -m evals.ablation \
+  --configs hybrid-local+local,hybrid-local+vertex,hybrid-gemini+vertex \
+  --label rerank10
+
+RERANK_CANDIDATES=50 uv run python -m evals.ablation \
+  --configs hybrid-local+local,hybrid-local+vertex,hybrid-gemini+vertex \
+  --label rerank50
+
+# E6 embedding size: Gemini vectors of 1536 or 3072 dimensions instead of 768 (E1 is the 768 point).
 EMBEDDING_DIM=1536 uv run python -m evals.ablation --configs dense-gemini,hybrid-gemini --label dim1536
+
 EMBEDDING_DIM=3072 uv run python -m evals.ablation --configs dense-gemini,hybrid-gemini --label dim3072
 ```
 
-Each run writes `evals/reports/ablation-<timestamp>-<label>/` with `report.md`, `summary.csv` and
-`items.csv`. The published study used about $0.18 of Gemini calls and 927 Vertex ranking queries;
-with filled caches a rerun costs almost nothing, while `--fresh` pays for every call again.
+On Windows, put each command on one line, and set the variable first in PowerShell
+(`$env:RERANK_CANDIDATES=10`), then remove it afterwards (`Remove-Item Env:RERANK_CANDIDATES`).
+
+Each run writes `evals/reports/ablation-<timestamp>-<label>/` with `report.md`, `summary.csv`,
+`items.csv`, `summary.json` and `items.jsonl`. The published study used about $0.18 of Gemini calls
+and 927 Vertex ranking queries; with filled caches a rerun costs almost nothing, while `--fresh` pays
+for every call again.
 
 ---
 
@@ -316,7 +380,6 @@ Sidekick-VN/
 │   ├── pricing.yaml           prices used to turn usage into cost
 │   ├── results/ablation/      published ablation: summary.md, summary.csv, one report per experiment
 │   └── reports/               your local run outputs (gitignored)
-├── docs/                      architecture.md and decision records (adr/)
 ├── tests/                     unit tests and scripted-model graph tests
 ├── .github/workflows/ci.yml   lint, type check, tests, offline evaluation gate, Docker build
 ├── Dockerfile, docker-compose.yml, Makefile
@@ -327,8 +390,10 @@ Sidekick-VN/
 
 [ci.yml](.github/workflows/ci.yml) runs ruff, mypy, the tests, the offline evaluation with its
 regression thresholds and a Docker build on every push to `main` and every pull request. To also
-run an LLM smoke evaluation, add a repository secret `LLM_API_KEY` and variables `LLM_BASE_URL` and
-`LLM_MODEL` (Settings → Secrets and variables → Actions). `make check` runs the same checks locally.
+run an LLM smoke evaluation (10 router and 10 knowledge questions, about $0.006 per run), add a
+repository secret `LLM_API_KEY` (Settings → Secrets and variables → Actions). It uses Gemini
+`gemini-3.1-flash-lite` unless you set the repository variables `LLM_BASE_URL` and `LLM_MODEL`.
+`make check` runs the same checks locally, except the Docker build.
 
 ## Troubleshooting
 
